@@ -44,20 +44,27 @@ jobs:
             any::shiny
             any::leaflet
             any::sf
-            any::lwgeom
+            any::htmltools
 
-      # IceSat2R is installed from r-universe, so that shinylive::export() bundles the
-      # WebAssembly binary that r-universe builds for it (r-universe builds the GitHub version)
+      # The app does not load IceSat2R (its 'lwgeom' import can not be loaded in webR), but IceSat2R is
+      # installed from r-universe in case shinylive::export() detects it as a dependency of the app
       - name: Install IceSat2R from r-universe
         shell: Rscript {0}
         run: |
           install.packages("IceSat2R", repos = c("https://mlampros.r-universe.dev", getOption("repos")))
           stopifnot(requireNamespace("IceSat2R", quietly = TRUE))
 
+      # the app uses the 'leaflet' draw toolbar files and the 'RGT_cycle_14' data of the package,
+      # which are copied to the 'assets' folder of the exported app (see the header of 'shinylive/app.R')
       - name: Export the Shinylive app
         shell: Rscript {0}
         run: |
-          shinylive::export(appdir = "shinylive", destdir = "_site")
+          app_dir = "_app"
+          dir.create(file.path(app_dir, "assets", "htmlwidgets"), recursive = TRUE)
+          stopifnot(file.copy("shinylive/app.R", app_dir))
+          stopifnot(file.copy("inst/htmlwidgets/build", file.path(app_dir, "assets", "htmlwidgets"), recursive = TRUE))
+          stopifnot(file.copy("data/RGT_cycle_14.rda", file.path(app_dir, "assets")))
+          shinylive::export(appdir = app_dir, destdir = "_site")
 
       - name: Deploy to the 'app' folder of the 'gh-pages' branch
         uses: JamesIves/github-pages-deploy-action@v4.9.0

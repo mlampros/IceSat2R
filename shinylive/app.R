@@ -11,9 +11,16 @@
 #
 #     https://mlampros.github.io/IceSat2R/app/
 #
-# To run it locally (from the root directory of the repository) use:
+# To run it locally (from the root directory of the repository and with 'IceSat2R' installed) use:
 #
 #     shiny::runApp("shinylive")
+#
+# The application does NOT load the 'IceSat2R' namespace, because 'IceSat2R' imports 'lwgeom',
+# whose WebAssembly binary can not be loaded in webR. It uses only the following 'IceSat2R' files:
+#   - the 'leaflet' draw toolbar (inst/htmlwidgets/build/lfx-draw, lfx-draw-drag)
+#   - the 'RGT_cycle_14' data (data/RGT_cycle_14.rda)
+# The GitHub Action copies these files to the 'assets' folder of the exported application. When
+# the 'assets' folder does not exist (local run) the files are taken from the installed 'IceSat2R'.
 #
 # The 'OpenAltimetry' data can not be downloaded in the browser (the download functions of
 # IceSat2R use 'httr' / 'curl', which do not work in webR), therefore the generated code
@@ -23,7 +30,6 @@
 library(shiny)
 library(leaflet)
 library(sf)
-library(IceSat2R)
 
 sf::sf_use_s2(FALSE)                     # planar operations on the lat, long grid (as in 'select_aoi_global_grid')
 
@@ -38,9 +44,20 @@ PRODUCTS = list('1' = c('atl03', 'atl06', 'atl07', 'atl08', 'atl10', 'atl12', 'a
 # segments between consecutive (1-minute) points of the same track
 #..........................................................................
 
+asset_path = function(...) {
+  local_path = file.path('assets', ...)
+  if (file.exists(local_path)) return(normalizePath(local_path))
+  system.file(..., package = 'IceSat2R', mustWork = TRUE)
+}
+
 rgt_env = new.env()
-utils::data("RGT_cycle_14", package = "IceSat2R", envir = rgt_env)
-rgt = as.data.frame(rgt_env$RGT_cycle_14)
+if (file.exists(file.path('assets', 'RGT_cycle_14.rda'))) {
+  load(file.path('assets', 'RGT_cycle_14.rda'), envir = rgt_env)
+} else {
+  utils::data('RGT_cycle_14', package = 'IceSat2R', envir = rgt_env)
+}
+rgt = rgt_env$RGT_cycle_14
+class(rgt) = 'data.frame'                                                               # 'data.table' object, but 'data.table' is not required
 rm(rgt_env)
 
 rgt$time = as.POSIXct(rgt$Date, tz = 'UTC') + rgt$hour * 3600 + rgt$minute * 60 + rgt$second
@@ -110,12 +127,13 @@ aoi_grid_cells = function(aoi, degrees) {
     return(structure(list(), n_cells = n_cells))
   }
 
-  grid = IceSat2R::degrees_to_global_grid(minx = minx,
-                                          maxx = maxx,
-                                          maxy = maxy,
-                                          miny = miny,
-                                          degrees = degrees,
-                                          verbose = FALSE)
+  # same as 'IceSat2R::degrees_to_global_grid()' but without the area computation (which requires 'lwgeom')
+  bbx_aoi = sf::st_bbox(c(xmin = minx, xmax = maxx, ymax = maxy, ymin = miny), crs = sf::st_crs(4326))
+  grid = sf::st_make_grid(sf::st_as_sfc(bbx_aoi),
+                          what = 'polygons',
+                          square = TRUE,
+                          cellsize = c(degrees, degrees))
+  grid = sf::st_sf(geometry = grid)
 
   idx = unique(unlist(suppressMessages(sf::st_intersects(x = aoi, y = grid, sparse = TRUE))))
   grid = grid[sort(idx), , drop = FALSE]
@@ -200,6 +218,45 @@ download_code = function(cell, crossing, product) {
 }
 
 
+#.................................................................................
+# 'leaflet' draw toolbar (the 'leaflet.extras' code that is included in 'IceSat2R',
+# see the 'R/draw_leaflet_extras.R' and 'R/drawOptions_leaflet_extras.R' files)
+#.................................................................................
+
+draw_shape_options = function(color = '#d7301f') {
+  list(stroke = TRUE, color = color, weight = 2, opacity = 1, fill = FALSE,          # no fill, so that the grid cells below remain clickable
+       fillColor = color, fillOpacity = 0.2, clickable = TRUE, smoothFactor = 1.0, noClip = TRUE)
+}
+
+add_draw_toolbar = function(map) {
+
+  map$dependencies = c(map$dependencies,
+                       list(htmltools::htmlDependency(name = 'lfx-draw',
+                                                      version = '1.0.4',
+                                                      src = asset_path('htmlwidgets', 'build', 'lfx-draw'),
+                                                      script = c('lfx-draw-prod.js', 'lfx-draw-bindings.js'),
+                                                      stylesheet = 'lfx-draw-prod.css',
+                                                      all_files = TRUE),
+                            htmltools::htmlDependency(name = 'lfx-draw-drag',
+                                                      version = '0.4.8',
+                                                      src = asset_path('htmlwidgets', 'build', 'lfx-draw-drag'),
+                                                      script = 'lfx-draw-drag-prod.js',
+                                                      all_files = TRUE)))
+
+  options = list(position = 'topleft',
+                 draw = list(polyline = FALSE,                                         # only polygons and rectangles
+                             polygon = list(showArea = FALSE, metric = TRUE, shapeOptions = draw_shape_options(), repeatMode = FALSE),
+                             circle = FALSE,
+                             rectangle = list(showArea = FALSE, metric = TRUE, shapeOptions = draw_shape_options(), repeatMode = FALSE),
+                             marker = FALSE,
+                             circlemarker = FALSE,
+                             singleFeature = FALSE),
+                 edit = list(edit = TRUE, remove = TRUE, allowIntersection = TRUE))
+
+  leaflet::invokeMethod(map, leaflet::getMapData(map), 'addDrawToolbar', NULL, NULL, options)
+}
+
+
 #..................................................................................
 # Shiny UI
 #..................................................................................
@@ -254,17 +311,7 @@ server = function(input, output, session) {
                                 options = leaflet::layersControlOptions(collapsed = TRUE)) %>%
       leaflet::setView(lng = 0, lat = 30, zoom = 2)
 
-    no_fill = IceSat2R:::drawShapeOptions(fill = FALSE, weight = 2, color = '#d7301f')            # no fill, so that the grid cells below remain clickable
-
-    IceSat2R:::addDrawToolbar(map = lft,
-                              position = 'topleft',
-                              polylineOptions = FALSE,                                             # only polygons and rectangles
-                              circleOptions = FALSE,
-                              markerOptions = FALSE,
-                              circleMarkerOptions = FALSE,
-                              polygonOptions = IceSat2R:::drawPolygonOptions(shapeOptions = no_fill),
-                              rectangleOptions = IceSat2R:::drawRectangleOptions(showArea = FALSE, shapeOptions = no_fill),
-                              editOptions = IceSat2R:::editToolbarOptions())
+    add_draw_toolbar(map = lft)
   })
 
   observeEvent(input$degrees, {

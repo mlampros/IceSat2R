@@ -3,3 +3,13 @@ url: https://mlampros.github.io/IceSat2R/
 template:
   bootstrap: 5
   bootswatch: cerulean
+
+navbar:
+  structure:
+    left: [intro, reference, articles, tutorials, news, shinyapp]
+  components:
+    shinyapp:
+      text: Shiny app
+      icon: fa-map
+      href: https://mlampros.github.io/IceSat2R/app/
+      aria-label: Shinylive application

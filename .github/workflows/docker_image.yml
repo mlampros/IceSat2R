@@ -1,42 +1,18 @@
 
-#...............................................................................................................................  the workflow using the 3 dockerfiles
-# regarding the separate jobs (docker & binder image) in the same workflow see: https://stackoverflow.com/a/65698892/8302386
+#...............................................................................................................................
+# Builds the 'IceSat2R' docker image (Dockerfile of the root directory) and pushes it to Dockerhub as 'mlampros/icesat2r:rstudiodev'
 #
-# WORKFLOW:
-#
-#  "build" (Dockerfile_pkg) >> "notify-create-binder-image" (Dockerfile_binder) >> "notify-create-binder-session" (Dockerfile)
-#
-#...............................................................................................................................   for "build" which builds the "mlampros/icesat2r:rstudiodev" docker image (incl. tag)
-# build, push and cache the docker image. I have to adjust the following in case of a different repository:
-#        - I have to add the 'BUILD_DATE' arg in the Dockerfile
+# I have to adjust the following in case of a different repository:
+#        - the 'BUILD_DATE' arg has to exist in the Dockerfile (it invalidates the cache so that the latest 'IceSat2R' is installed)
 #        - I have to create a DOCKER_PASSWORD (use the docker token) in the 'Settings' tab of the repository
+#
+# The image is built on pull requests too (to verify that the Dockerfile works), but it's pushed only on 'push' events
 #
 # References:
 #     - https://docs.docker.com/ci-cd/github-actions/
 #     - https://github.com/docker/build-push-action#customizing
 #     - https://medium.com/@chamilad/lets-make-your-docker-image-better-than-90-of-existing-ones-8b1e5de950d
-#     - https://stackoverflow.com/questions/35134713/disable-cache-for-specific-run-commands/49772666#comment108836586_49772666
-#     - https://github.com/moby/moby/issues/1996#issuecomment-40334047
 #     - https://github.com/moby/moby/issues/1996#issuecomment-51292997
-#     - https://github.com/orgs/community/discussions/25768#discussioncomment-3249184
-#...............................................................................................................................   for the Binder docker image that requires the "Dockerfile" of the root dirrectory and the "mlampros/icesat2r:rstudiodev"
-#
-# Binder using 'repo2docker' [ it seems that direct pull from existing docker image is not supported ]
-# It uses the 'Dockerfile' of the root directory AND push the image to Dockerhub, see:
-# https://github.com/jupyterhub/repo2docker-action#use-github-actions-to-cache-the-build-for-binderhub
-#
-# This .yml file runs once the most recent version of "mlampros/icesat2r:rstudiodev" has been built
-#
-# https://discourse.jupyter.org/t/use-published-docker-image-for-binder/10333/3
-# https://github.com/jupyterhub/mybinder.org-deploy/issues/1474#issuecomment-649769488
-# https://github.com/jupyterhub/binderhub/issues/1298#issuecomment-841547588
-# https://github.com/jupyterhub/repo2docker
-# https://github.com/jupyterhub/repo2docker-action
-# https://mybinder.readthedocs.io/en/latest/tutorials/dockerfile.html
-# https://repo2docker.readthedocs.io/en/latest/config_files.html
-# discourse.jupyter.org/t/how-to-reduce-mybinder-org-repository-startup-time/4956/60
-# https://github.com/pangeo-data/pangeo-docker-images/blob/master/.github/workflows/Binder.yml
-# https://github.com/sylvaticus/BetaML.jl/blob/master/.github/workflows/binder.yaml
 #...............................................................................................................................
 
 on:
@@ -53,83 +29,36 @@ jobs:
 
     steps:
       - id: string
-        uses: ASzc/change-string-case-action@v1
+        uses: ASzc/change-string-case-action@v8
         with:
           string: ${{ github.event.repository.name }}
+
+      # 'build-args' are not evaluated by a shell, therefore the date is computed in a separate step
+      - id: date
+        run: echo "build_date=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
 
       - name: Check Out Repo
         uses: actions/checkout@v6
 
       - name: Login to Docker Hub
-        uses: docker/login-action@v2
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
         with:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v1
+        id: buildx
+        uses: docker/setup-buildx-action@v4
 
       - name: Build and push
-        uses: docker/build-push-action@v2
+        uses: docker/build-push-action@v7
         with:
           context: ./
-          build-args: BUILD_DATE="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
-          file: ./Dockerfile_pkg
+          file: ./Dockerfile
+          build-args: BUILD_DATE=${{ steps.date.outputs.build_date }}
           builder: ${{ steps.buildx.outputs.name }}
-          push: true
+          push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ github.repository_owner }}/${{ steps.string.outputs.lowercase }}:rstudiodev
           cache-from: type=registry,ref=${{ github.repository_owner }}/${{ steps.string.outputs.lowercase }}:buildcache
-          cache-to: type=registry,ref=${{ github.repository_owner }}/${{ steps.string.outputs.lowercase }}:buildcache,mode=max
-
-  notify-create-binder-image:
-    needs: build
-    runs-on: ubuntu-latest
-
-    steps:
-      - id: string
-        uses: ASzc/change-string-case-action@v1
-        with:
-          string: ${{ github.event.repository.name }}
-
-      - name: Check Out Repo
-        uses: actions/checkout@v6
-
-      - name: Login to Docker Hub
-        uses: docker/login-action@v2
-        with:
-          username: ${{ github.repository_owner }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v1
-
-      - name: Build and push
-        uses: docker/build-push-action@v2
-        with:
-          context: ./
-          build-args: BUILD_DATE="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
-          file: ./Dockerfile_binder
-          builder: ${{ steps.buildx.outputs.name }}
-          push: true
-          tags: ${{ github.repository_owner }}/${{ steps.string.outputs.lowercase }}:binder
-          cache-from: type=registry,ref=${{ github.repository_owner }}/${{ steps.string.outputs.lowercase }}:buildcache
-          cache-to: type=registry,ref=${{ github.repository_owner }}/${{ steps.string.outputs.lowercase }}:buildcache,mode=max
-
-  notify-create-binder-session:
-    needs: notify-create-binder-image
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-
-      - name: update jupyter dependencies with repo2docker
-        uses: jupyterhub/repo2docker-action@master
-        with:
-          DOCKER_USERNAME: ${{ github.repository_owner }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          BINDER_CACHE: true
-          PUBLIC_REGISTRY_CHECK: true
-          IMAGE_NAME: mlampros/icesat2rbinder
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}/{1}:buildcache,mode=max', github.repository_owner, steps.string.outputs.lowercase) || '' }}

@@ -1,4 +1,10 @@
 
+## IceSat2R 1.1.1
+
+* I replaced the Binder (Rstudio) cloud instance with a Shinylive application that runs in the web browser (webR, WebAssembly) and is deployed to GitHub Pages ( https://mlampros.github.io/IceSat2R/app/ ). The application (*shinylive/app.R*) allows the user to draw an area of interest, select the 1- or 5-degree grid cells, view the Reference Ground Tracks (RGTs, Cycle 14) that cross each grid cell and copy the R code to download the data. The new *.github/workflows/deploy-shinylive.yml* GitHub Action exports the application with *shinylive::export()* (the IceSat2R WebAssembly binary is taken from https://mlampros.r-universe.dev) and pushes it to the *app* folder of the *gh-pages* branch, so that it co-exists with the pkgdown website. I also added a link to the application in the navigation bar of the pkgdown website.
+* I removed the Binder related files ( *binder/Dockerfile*, *Dockerfile_binder* and the repo2docker *Dockerfile* ) and I kept a single *Dockerfile* (previously *Dockerfile_pkg*) for the *mlampros/icesat2r:rstudiodev* docker image. The *.github/workflows/docker_image.yml* GitHub Action now consists of a single job, passes the build date correctly to the *BUILD_DATE* argument (so that the latest version of IceSat2R is always installed) and pushes the image only on 'push' events (pull requests just build it).
+* I updated the README.md file (Shinylive badge and section instead of Binder).
+
 ## IceSat2R 1.1.0
 
 * Modified `get_URL_data()` to fail gracefully with an informative message (and return `NULL`) when the OpenAltimetry API is unavailable or returns a non-200 HTTP status, per CRAN policy for internet resources.

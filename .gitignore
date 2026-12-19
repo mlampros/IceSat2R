@@ -6,3 +6,4 @@ vignettes/3d_plotly.png
 .Rbuildignore
 .Rhistory
 docs
+_site/

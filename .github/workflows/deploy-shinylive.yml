@@ -1,0 +1,68 @@
+#.....................................................................................................................
+# Builds the Shiny application of the 'shinylive' directory as a Shinylive (serverless, WebAssembly) app and deploys
+# it to the 'app' sub-directory of the GitHub Pages website of the package:
+#
+#     https://mlampros.github.io/IceSat2R/app/
+#
+# The pkgdown website is served from the 'gh-pages' branch (see '.github/workflows/pkgdown.yaml'), therefore this
+# workflow pushes only to the 'app' folder of the same branch. It does NOT use 'actions/deploy-pages' (as the
+# 'mlampros/shiny-server' repository does), because that would replace the whole pkgdown website. The pkgdown
+# deployment uses 'clean: false', so the 'app' folder is kept whenever the pkgdown website is updated.
+#.....................................................................................................................
+
+name: deploy-shinylive.yml
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions: read-all
+
+jobs:
+  shinylive:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: shinylive-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::shinylive
+            any::renv
+            any::shiny
+            any::leaflet
+            any::sf
+            any::lwgeom
+
+      # IceSat2R is installed from r-universe, so that shinylive::export() bundles the
+      # WebAssembly binary that r-universe builds for it (r-universe builds the GitHub version)
+      - name: Install IceSat2R from r-universe
+        shell: Rscript {0}
+        run: |
+          install.packages("IceSat2R", repos = c("https://mlampros.r-universe.dev", getOption("repos")))
+          stopifnot(requireNamespace("IceSat2R", quietly = TRUE))
+
+      - name: Export the Shinylive app
+        shell: Rscript {0}
+        run: |
+          shinylive::export(appdir = "shinylive", destdir = "_site")
+
+      - name: Deploy to the 'app' folder of the 'gh-pages' branch
+        uses: JamesIves/github-pages-deploy-action@v4.9.0
+        with:
+          branch: gh-pages
+          folder: _site
+          target-folder: app
+          clean: true

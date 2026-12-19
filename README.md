@@ -1,10 +1,10 @@
 
 [![R-CMD-check](https://github.com/mlampros/IceSat2R/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/mlampros/IceSat2R/actions/workflows/R-CMD-check.yaml)
-[![Binder](http://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/mlampros/icesat2r/HEAD?urlpath=rstudio)
+[![Shinylive app](https://img.shields.io/badge/Shinylive-app-blue?logo=rstudioide)](https://mlampros.github.io/IceSat2R/app/)
 [![docs: passing](https://img.shields.io/badge/docs-passing-success.svg)](https://mlampros.github.io/IceSat2R/reference/index.html)
 [![CRAN_Status_Badge](http://www.r-pkg.org/badges/version/IceSat2R)](http://cran.r-project.org/package=IceSat2R)
 [![Downloads](http://cranlogs.r-pkg.org/badges/grand-total/IceSat2R?color=blue)](http://www.r-pkg.org/pkg/IceSat2R)
-[![](https://img.shields.io/docker/automated/mlampros/icesat2r.svg)](https://hub.docker.com/r/mlampros/icesat2r)
+[![Docker pulls](https://img.shields.io/docker/pulls/mlampros/icesat2r.svg)](https://hub.docker.com/r/mlampros/icesat2r)
 [![status](https://tinyverse.netlify.app/badge/IceSat2R)](https://CRAN.R-project.org/package=IceSat2R)
 
 
@@ -104,14 +104,16 @@ The following 3-dimensional interactive line plot (which appears in the ['IceSat
 
 <br>
 
-#### **Binder**
+#### **Shiny application in the web browser (Shinylive)**
 
-The user of the **IceSat2R** R package can reproduce the examples of the documentation using the available [binder Rstudio image](https://mybinder.org/v2/gh/mlampros/IceSat2R/HEAD?urlpath=rstudio). Once launched the cloud instance will take a few minutes to be ready. You can read more [about binder on the web](https://mybinder.org/). In short, binder allows to make "your code immediately reproducible by anyone, anywhere". Limitations:
+The [IceSat2R Shiny application](https://mlampros.github.io/IceSat2R/app/) runs entirely in the web browser ([Shinylive](https://posit-dev.github.io/r-shinylive/), WebAssembly) and is hosted on GitHub Pages, so there is no server and no login. The user can draw an area of interest on the map, select the corresponding 1- or 5-degree grid cells, see the Reference Ground Tracks (RGTs, Cycle 14) that cross each grid cell and copy the *IceSat2R* R code that downloads the data of a grid cell. The first visit can take some time, because R (webR) and the R packages are downloaded to the browser. The *OpenAltimetry* data download itself runs in an R session (or in the Docker image of the next section), because the download functions of the package use *httr* / *curl*, which do not work in the browser (webR).
 
-* up to [maximum 100 concurrent users](https://mybinder.readthedocs.io/en/latest/about/user-guidelines.html#maximum-concurrent-users-for-a-repository)
-* [1 CPU](https://discourse.jupyter.org/t/mybinder-and-multiprocessing/3238/2)
-* [1 to 2 GB of memory](https://mybinder.readthedocs.io/en/latest/about/user-guidelines.html#how-much-memory-am-i-given-when-using-binder)
-* [up to six hours of session time per user session](https://mybinder.readthedocs.io/en/latest/about/user-guidelines.html#how-long-will-my-binder-session-last), or up to one cpu-hour for more computationally intensive sessions
+The source code of the application is in the [shinylive](https://github.com/mlampros/IceSat2R/tree/master/shinylive) directory of the repository and it can be run locally as well,
+
+```R
+shiny::runApp("shinylive")      # from the root directory of the repository
+
+```
 
 <br>
 
@@ -119,7 +121,7 @@ The user of the **IceSat2R** R package can reproduce the examples of the documen
 
 <br>
 
-**Docker images** of the *IceSat2R* package are available to download from my [dockerhub](https://hub.docker.com/r/mlampros/icesat2r) account. The images come with *Rstudio* and the *R-development* version (latest) installed. The whole process was tested on Ubuntu 18.04. To **pull** & **run** the image do the following,
+**Docker images** of the *IceSat2R* package are available to download from my [dockerhub](https://hub.docker.com/r/mlampros/icesat2r) account. The image is based on [rocker/geospatial](https://rocker-project.org/images/versioned/rstudio.html), it comes with *Rstudio Server*, the geospatial system libraries and the latest (Github) version of *IceSat2R* installed, and it is rebuilt by a GitHub Action whenever the repository is updated. To **pull** & **run** the image do the following,
 
 <br>
 
@@ -318,7 +320,7 @@ If you use the code of this repository in your paper or research please cite bot
   author = {Lampros Mouselimis},
   year = {2026},
   doi = 10.32614/CRAN.package.IceSat2R,
-  note = {R package version 1.1.0},
+  note = {R package version 1.1.1},
   url = {https://CRAN.R-project.org/package=IceSat2R},
 }
 ```

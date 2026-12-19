@@ -304,9 +304,9 @@ server = function(input, output, session) {
 
   output$map = renderLeaflet({
     lft = leaflet::leaflet() %>%
-      leaflet::addProviderTiles(provider = leaflet::providers$CartoDB.Positron, group = 'CartoDB') %>%
-      leaflet::addProviderTiles(provider = leaflet::providers$Esri.WorldImagery, group = 'ESRI') %>%
-      leaflet::addLayersControl(baseGroups = c('CartoDB', 'ESRI'),
+      leaflet::addTiles(group = 'OpenStreetMap') %>%                                                     # 'CartoDB' basemaps require an API key
+      leaflet::addProviderTiles(provider = leaflet::providers$Esri.WorldImagery, group = 'ESRI imagery') %>%
+      leaflet::addLayersControl(baseGroups = c('OpenStreetMap', 'ESRI imagery'),
                                 overlayGroups = c('grid', 'RGTs'),
                                 options = leaflet::layersControlOptions(collapsed = TRUE)) %>%
       leaflet::setView(lng = 0, lat = 30, zoom = 2)

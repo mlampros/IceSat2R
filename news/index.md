@@ -8,13 +8,15 @@
   ). The application (*shinylive/app.R*) allows the user to draw an area
   of interest, select the 1- or 5-degree grid cells, view the Reference
   Ground Tracks (RGTs, Cycle 14) that cross each grid cell and copy the
-  R code to download the data. The new
-  *.github/workflows/deploy-shinylive.yml* GitHub Action exports the
-  application with *shinylive::export()* (the IceSat2R WebAssembly
-  binary is taken from <https://mlampros.r-universe.dev>) and pushes it
-  to the *app* folder of the *gh-pages* branch, so that it co-exists
-  with the pkgdown website. I also added a link to the application in
-  the navigation bar of the pkgdown website.
+  R code to download the data. The application does not load the
+  IceSat2R namespace (the WebAssembly binary of the imported *lwgeom*
+  package can not be loaded in webR), it uses only the leaflet draw
+  toolbar files and the *RGT_cycle_14* data of the package. The new
+  *.github/workflows/deploy-shinylive.yml* GitHub Action copies these
+  files next to the application, exports it with *shinylive::export()*
+  and pushes it to the *app* folder of the *gh-pages* branch, so that it
+  co-exists with the pkgdown website. I also added a link to the
+  application in the navigation bar of the pkgdown website.
 - I removed the Binder related files ( *binder/Dockerfile*,
   *Dockerfile_binder* and the repo2docker *Dockerfile* ) and I kept a
   single *Dockerfile* (previously *Dockerfile_pkg*) for the

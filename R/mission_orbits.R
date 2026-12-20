@@ -889,12 +889,118 @@ time_specific_orbits <- function(date_from = NULL,
 
 
 
+#' Read a part of a remote file with an HTTP range request
+#'
+#' @param url a character string specifying the URL of the file
+#' @param range a character string specifying the bytes, either 'first-last' (counted from 0) or '-n' for the last n bytes
+#' @param max_bytes the maximum number of bytes to accept. The transfer stops if a server ignores the range and sends a bigger file
+#' @return a list with the bytes (a raw vector) and the position of the first one in the file (counted from 0)
+#'
+#' @importFrom httr GET add_headers config timeout status_code headers content
+#'
+#' @keywords internal
+#' @noRd
+
+read_url_range <- function(url, range, max_bytes) {
+  response <- tryCatch(
+    httr::GET(
+      url = url,
+      httr::add_headers(Range = paste0("bytes=", range), `Accept-Encoding` = "identity"),
+      httr::config(maxfilesize = max_bytes),
+      httr::timeout(max(120, getOption("timeout")))
+    ),
+    error = function(e) {
+      msg <- conditionMessage(e)
+      if (grepl("file size exceeded", msg, ignore.case = TRUE)) msg <- "the server does not support HTTP range requests"
+      stop(msg, call. = F)
+    }
+  )
+
+  status <- httr::status_code(response)
+  if (!status %in% c(200, 206)) stop(glue::glue("HTTP status {status}"), call. = F)
+
+  first <- 0 # status 200: the server sent the whole file
+  if (status == 206) {
+    content_range <- httr::headers(response)[["content-range"]]
+    if (is.null(content_range) || !grepl("^bytes +[0-9]+-", content_range)) stop("the server did not return the position of the requested bytes", call. = F)
+    first <- as.numeric(sub("^bytes +([0-9]+)-.*$", "\\1", content_range))
+  }
+
+  list(bytes = httr::content(response, as = "raw"), first = first)
+}
+
+
+#' List the files of a remote .zip file without downloading it
+#'
+#' The names are read from the central directory, which is at the end of a .zip file (see section 4.3 of the .zip file format specification).
+#'
+#' @param url a character string specifying the URL of the .zip file
+#' @return a character vector with the names of all files and folders, in the order of the central directory
+#'
+#' @references
+#'
+#' https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT
+#'
+#' @keywords internal
+#' @noRd
+
+list_remote_zip <- function(url) {
+  little_endian <- function(bytes, pos, size) sum(as.integer(bytes[pos + seq_len(size)]) * 256^(seq_len(size) - 1)) # 'pos' is counted from 0
+  has_signature <- function(bytes, pos, signature) pos + 4 <= length(bytes) && identical(bytes[pos + 1:4], as.raw(signature))
+
+  tryCatch(
+    {
+      # the last record has 22 bytes and a comment of at most 65535 bytes
+      tail_size <- 22 + 65535
+      zip_tail <- read_url_range(url, range = paste0("-", tail_size), max_bytes = tail_size)
+      bytes <- zip_tail$bytes
+      LEN <- length(bytes)
+
+      end_pos <- which(bytes == as.raw(0x50)) - 1
+      end_pos <- end_pos[end_pos + 22 <= LEN]
+      is_end <- vapply(end_pos, function(x) has_signature(bytes, x, c(0x50, 0x4b, 0x05, 0x06)) && x + 22 + little_endian(bytes, x + 20, 2) == LEN, logical(1))
+      if (!any(is_end)) stop("it is not a valid .zip file", call. = F)
+      end_pos <- max(end_pos[is_end])
+
+      num_files <- little_endian(bytes, end_pos + 10, 2)
+      dir_size <- little_endian(bytes, end_pos + 12, 4)
+      dir_first <- little_endian(bytes, end_pos + 16, 4)
+      if (num_files == 65535 || dir_size == 2^32 - 1 || dir_first == 2^32 - 1) stop("the ZIP64 format is not supported", call. = F)
+      if (num_files == 0) stop("it does not include any files", call. = F)
+
+      if (dir_first >= zip_tail$first) {
+        pos <- dir_first - zip_tail$first
+      } else {
+        zip_dir <- read_url_range(url, range = sprintf("%.0f-%.0f", dir_first, dir_first + dir_size - 1), max_bytes = dir_size)
+        bytes <- zip_dir$bytes
+        pos <- dir_first - zip_dir$first
+      }
+
+      file_names <- character(num_files)
+      for (idx in seq_len(num_files)) {
+        if (pos < 0 || pos + 46 > length(bytes) || !has_signature(bytes, pos, c(0x50, 0x4b, 0x01, 0x02))) stop("the list of files is not complete", call. = F)
+        LEN_name <- little_endian(bytes, pos + 28, 2)
+        if (pos + 46 + LEN_name > length(bytes)) stop("the list of files is not complete", call. = F)
+        file_names[idx] <- rawToChar(bytes[pos + 46 + seq_len(LEN_name)])
+        pos <- pos + 46 + LEN_name + little_endian(bytes, pos + 30, 2) + little_endian(bytes, pos + 32, 2)
+      }
+
+      file_names
+    },
+    error = function(e) {
+      stop(glue::glue("The files of '{url}' can not be listed without downloading it: {conditionMessage(e)}! Set the parameter 'download_zip' to TRUE and re-run the function."), call. = F)
+    }
+  )
+}
+
+
+
 #' Utilizing Virtual File Systems (vsi) to extract the .kml from the .zip file
 #'
 #' This function returns the '.kml' and '.kmz' files in form of virtual file paths. Moreover, the user has the option to download these files.
 #'
 #' @param icesat_rgt_url a character string specifying the input .zip URL
-#' @param download_zip a boolean. If TRUE the .zip file will be first downloaded and then the .kml files will be returned, otherwise the 'gdalinfo' function will be used as input to the R 'system2()' function to read the .kml files without downloading the .zip file. The 'gdalinfo' command requires that the user has configured GDAL properly.
+#' @param download_zip a boolean. If TRUE the .zip file will be first downloaded and then the .kml files will be returned, otherwise only the list of files at the end of the .zip file will be read using HTTP range requests, without downloading the .zip file. If the server does not support range requests then the function gives an error and this parameter has to be set to TRUE.
 #' @param download_method a character string specifying the download method. Corresponds to the 'method' parameter of the 'utils::download.file()' function. Can be one of 'internal', 'wininet' (Windows only), 'libcurl', 'wget', 'curl' or 'auto'
 #' @param verbose a boolean. If TRUE then information will be printed out in the console
 #'
@@ -909,7 +1015,6 @@ time_specific_orbits <- function(date_from = NULL,
 #' @importFrom glue glue
 #' @importFrom utils download.file unzip
 #' @importFrom tools file_ext
-#' @importFrom sf gdal_utils
 #' @importFrom data.table setDT
 #'
 #' @export
@@ -970,20 +1075,7 @@ vsi_kml_from_zip <- function(icesat_rgt_url,
     info_url <- info_url$Name
     if (length(info_url) == 0) stop(glue::glue("The 'unzip -l' command didn't returned the required .kml url paths for the input url: {icesat_rgt_url}!"), call. = F)
   } else {
-    info_url <- sf::gdal_utils(
-      util = "info",
-      source = url_pth,
-      quiet = T
-    )
-
-    if (any(c(info_url == "", length(info_url) == 0))) {
-      warning("The 'sf' gdalinfo returned an empty character string (or vector)! Attempt to read the url using the OS configured 'gdalinfo' function!  (As an alternative you can set the parameter 'download_zip' to TRUE and re-run the function)")
-
-      info_url <- suppressWarnings(tryCatch(system2(command = "gdalinfo", args = url_pth, stdout = TRUE, stderr = FALSE), error = function(e) e))
-
-      if (inherits(info_url, "error")) stop(glue::glue("The OS 'gdalinfo' gave the following error: {info_url$message}!"), call. = F)
-      if (length(info_url) == 0) stop(glue::glue("The OS 'gdalinfo' didn't returned the required .kml url paths for the gdal input url: {url_pth}!"), call. = F)
-    }
+    info_url <- paste0(url_pth, "/", list_remote_zip(icesat_rgt_url))
   }
 
   out_files <- tools::file_ext(info_url)
@@ -1040,7 +1132,7 @@ vsi_kml_from_zip <- function(icesat_rgt_url,
 #' @param track a character string specifying the orbit track. Can be one of 'GT1L','GT1R','GT2L','GT2R','GT3L','GT3R' or 'GT7'
 #' @param rgt_repeat an integer specifying the orbit repeat. This parameter defaults to 1 and it is relevant if a user chooses one of the 'western_hemisphere' or 'eastern_hemisphere' where there are 8 orbit repeats, whereas for the 'antarctic' and 'arctic' there is only 1 repeat
 #' @param wkt_filter either NULL, or a Well Known Text (WKT) character string to allow a user to restrict to an area of interest rather than processing all data (this parameter will be used as input to the 'sf::st_read()' function)
-#' @param download_zip a boolean. If TRUE the .zip file will be first downloaded and then the .kml files will be returned, otherwise the 'gdalinfo' function will be used as input to the R 'system2()' function to read the .kml files without downloading the .zip file. The 'gdalinfo' command requires that the user has configured GDAL properly. Set the parameter 'download_zip' to TRUE if GDAL is not (properly) installed.
+#' @param download_zip a boolean. If TRUE the .zip file will be first downloaded and then the .kml files will be returned, otherwise only the list of files at the end of the .zip file will be read using HTTP range requests, without downloading the .zip file. If the server does not support range requests then the function gives an error and this parameter has to be set to TRUE.
 #' @param download_method a character string specifying the download method. Corresponds to the 'method' parameter of the 'utils::download.file()' function. Can be one of 'internal', 'wininet' (Windows only), 'libcurl', 'wget', 'curl' or 'auto'
 #' @param verbose a boolean. If TRUE then information will be printed out in the console
 #'
@@ -1196,7 +1288,7 @@ vsi_nominal_orbits_wkt <- function(orbit_area,
 #' @param date_to a character string specifying the 'end' date in the format 'yyyy-MM-dd' (such as '2020-01-01')
 #' @param RGTs a character vector (consisting of one or more) Reference Ground Track (RGT). See the Examples section on how to come to these RGTs based on the "vsi_nominal_orbits_wkt()" function
 #' @param wkt_filter either NULL, or a Well Known Text (WKT) character string to allow a user to restrict to an area of interest rather than processing all data. It is possible that the WKT won't intersect with any of the available time specific orbits due to the sparsity of the coordinates (the output in that case will be an empty list)
-#' @param download_zip a boolean. If TRUE the .zip file will be first downloaded and then the .kml files will be returned, otherwise the 'gdalinfo' function will be used as input to the R 'system2()' function to read the .kml files without downloading the .zip file. The 'gdalinfo' command requires that the user has configured GDAL properly. Set the parameter 'download_zip' to TRUE if GDAL is not (properly) installed.
+#' @param download_zip a boolean. If TRUE the .zip file will be first downloaded and then the .kml files will be returned, otherwise only the list of files at the end of the .zip file will be read using HTTP range requests, without downloading the .zip file. If the server does not support range requests then the function gives an error and this parameter has to be set to TRUE.
 #' @param verbose a boolean. If TRUE then information will be printed out in the console
 #'
 #' @return an 'sf' object with the points of the selected Reference Ground Tracks between 'date_from' and 'date_to' (both dates are included, in UTC), or an empty list if there are no such points. The 'Date_time' column is of type 'POSIXct' (UTC). The 'day_of_year' and 'cycle' columns are NA for the RGT cycle 1, because its files do not include them
@@ -1205,7 +1297,7 @@ vsi_nominal_orbits_wkt <- function(orbit_area,
 #'
 #' In case that this function does not return any results (empty list object) for a specified 'wkt_filter' parameter, then use a bigger Well Known Text (WKT) area. This is required because the 'time specific orbits' (points) are quite sparse.
 #'
-#' Moreover, set the parameter 'download_zip' to TRUE if the 'gdalinfo' function returns internally an empty character string. In that case also a warning will be shown in the R session.
+#' Moreover, set the parameter 'download_zip' to TRUE if the server does not support HTTP range requests (in that case the function gives an error).
 #'
 #' @references
 #'

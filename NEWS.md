@@ -12,6 +12,10 @@
     * If an OpenAltimetry request fails, the *RGT_OpenAlt* column is NA for this date and a warning gives the dates of the failed requests. Previously the function stopped with an error and the results of the other dates were lost.
     * Each date is requested once and not once per input row, therefore the function is faster.
     * I adjusted the examples of `get_atlas_data()` and the *IceSat-2_Atlas_products_HTML* vignette to the new output.
+* I fixed the `vsi_kml_from_zip()` function for *download_zip = FALSE*, which is also the default of `vsi_nominal_orbits_wkt()` and `vsi_time_specific_orbits_wkt()` (the results do not change):
+    * The time specific orbits gave an error, because recent GDAL versions print only the first 100 files of a .zip file. The complete list of files is now read from the end of the .zip file with HTTP range requests, without downloading the .zip file.
+    * The *gdalinfo* command of the operating system is not required any more and its warning is not shown.
+    * If the list can not be read (for example if the server does not support range requests), the error message gives the reason and suggests *download_zip = TRUE*.
 
 ## IceSat2R 1.1.1
 

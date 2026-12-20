@@ -22,7 +22,7 @@ vsi_time_specific_orbits_wkt(
 
 \item{wkt_filter}{either NULL, or a Well Known Text (WKT) character string to allow a user to restrict to an area of interest rather than processing all data. It is possible that the WKT won't intersect with any of the available time specific orbits due to the sparsity of the coordinates (the output in that case will be an empty list)}
 
-\item{download_zip}{a boolean. If TRUE the .zip file will be first downloaded and then the .kml files will be returned, otherwise the 'gdalinfo' function will be used as input to the R 'system2()' function to read the .kml files without downloading the .zip file. The 'gdalinfo' command requires that the user has configured GDAL properly. Set the parameter 'download_zip' to TRUE if GDAL is not (properly) installed.}
+\item{download_zip}{a boolean. If TRUE the .zip file will be first downloaded and then the .kml files will be returned, otherwise only the list of files at the end of the .zip file will be read using HTTP range requests, without downloading the .zip file. If the server does not support range requests then the function gives an error and this parameter has to be set to TRUE.}
 
 \item{verbose}{a boolean. If TRUE then information will be printed out in the console}
 }
@@ -35,7 +35,7 @@ Utilizing Virtual File Systems (vsi) and Well Known Text (WKT) to access the 'ti
 \details{
 In case that this function does not return any results (empty list object) for a specified 'wkt_filter' parameter, then use a bigger Well Known Text (WKT) area. This is required because the 'time specific orbits' (points) are quite sparse.
 
-Moreover, set the parameter 'download_zip' to TRUE if the 'gdalinfo' function returns internally an empty character string. In that case also a warning will be shown in the R session.
+Moreover, set the parameter 'download_zip' to TRUE if the server does not support HTTP range requests (in that case the function gives an error).
 }
 \examples{
 \dontrun{

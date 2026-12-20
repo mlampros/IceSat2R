@@ -7,6 +7,11 @@
     * `vsi_time_specific_orbits_wkt()` returns only the points between *date_from* and *date_to* (both included, in UTC). Previously it returned all points of the selected RGTs in the intersected RGT cycles. If there are no points between the two dates it returns an empty list.
     * `vsi_time_specific_orbits_wkt()` works for the RGT cycle 1 too. The *day_of_year* and *cycle* columns are NA for this cycle, because its files do not include them.
     * Each .kml file is read once and not once per point, and the *threads* parameter of `time_specific_orbits()` distributes the files, therefore both functions are faster.
+* I fixed the `verify_RGTs()` function (the results can change):
+    * All input rows are returned. Previously, if the input had more than one RGT for the same date, only the last one was kept. Each input row now gives one row per OpenAltimetry RGT of its date, or a single row with NA in the *RGT_OpenAlt* column if there is none. An OpenAltimetry RGT can therefore appear more than once per date.
+    * If an OpenAltimetry request fails, the *RGT_OpenAlt* column is NA for this date and a warning gives the dates of the failed requests. Previously the function stopped with an error and the results of the other dates were lost.
+    * Each date is requested once and not once per input row, therefore the function is faster.
+    * I adjusted the examples of `get_atlas_data()` and the *IceSat-2_Atlas_products_HTML* vignette to the new output.
 
 ## IceSat2R 1.1.1
 

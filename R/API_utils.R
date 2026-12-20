@@ -1,5 +1,4 @@
 
-utils::globalVariables(c('..re_order_cols'))                        # used in the "verify_RGTs()" function
 
 
 #' Customized function to download files
@@ -232,10 +231,11 @@ switch_full = function(month) {
 #' @param verbose a boolean. If TRUE then information will be printed out in the console
 #' @param ... further parameters for the getTracks function
 #'
-#' @return a 'data.table' object where it is possible that the number of the OpenAltimetry RGTs is higher compared to the NSIDC RGTs
+#' @return a 'data.table' object with the columns 'Date_time', 'RGT_OpenAlt' and 'RGT_NSIDC' where it is possible that the number of the OpenAltimetry RGTs is higher compared to the NSIDC RGTs. Each input row gives one row per OpenAltimetry RGT of its date (in the order of the input), or a single row with NA in the 'RGT_OpenAlt' column if there is no OpenAltimetry RGT for this date or if the request failed (a warning gives the dates of the failed requests)
 #'
+#' @importFrom glue glue
 #' @importFrom utils flush.console
-#' @importFrom data.table setDT rbindlist
+#' @importFrom data.table setDT
 #'
 #' @export
 #'
@@ -264,44 +264,50 @@ verify_RGTs = function(nsidc_rgts, bbx_aoi, verbose = FALSE, ...) {
   if (verbose) t_start = proc.time()
   if (!all(names(bbx_aoi) %in% c("xmin", "ymin", "xmax", "ymax"))) stop("The input parameter 'bbx_aoi' must be a named numeric vector or an sf-bbox object with names 'xmin', 'ymin', 'xmax', 'ymax'!", call. = F)
 
-  tracks_dates_RGT = list()
-  NROW = nrow(nsidc_rgts)
+  if (is.null(nsidc_rgts$Date_time) || is.null(nsidc_rgts$RGT)) stop("The input parameter 'nsidc_rgts' must include the columns 'Date_time' and 'RGT'!", call. = F)
 
-  for (item in 1:NROW) {
+  dates = nsidc_rgts$Date_time
+  if (is.character(dates) || is.factor(dates)) {
+    unq = unique(as.character(dates))                               # one by one, because as.Date() uses the format of the first value for all values
+    dates = vapply(unq, function(x) as.character(as.Date(x)), character(1), USE.NAMES = FALSE)[match(as.character(dates), unq)]
+  }
+  else {
+    dates = as.character(as.Date(dates))
+  }
+
+  # the request depends only on the date, therefore each date is requested once
+  unq_dates = unique(dates)
+  tracks = vector(mode = 'list', length = length(unq_dates))
+  failed = rep(FALSE, length(unq_dates))
+
+  for (item in seq_along(unq_dates)) {
 
     if (verbose) {
-      message("Row: ", item, "/", NROW, "\r", appendLF = FALSE)
+      message("Date: ", item, "/", length(unq_dates), "\r", appendLF = FALSE)
       utils::flush.console()
     }
-
-    dat_item = nsidc_rgts[item, , drop = F]
-    Date = as.Date(dat_item$Date_time)
-    char_date = as.character(Date)
 
     op_tra = getTracks(minx = as.numeric(bbx_aoi['xmin']),
                        miny = as.numeric(bbx_aoi['ymin']),
                        maxx = as.numeric(bbx_aoi['xmax']),
                        maxy = as.numeric(bbx_aoi['ymax']),
-                       date = char_date,
+                       date = unq_dates[item],
                        verbose = FALSE, ...)
 
-    if (nrow(op_tra) > 0) {
-      colnames(op_tra) = 'RGT_OpenAlt'
-      op_tra$Date_time = char_date
-      op_tra$RGT_NSIDC = dat_item$RGT
-    }
-    else {
-      op_tra = data.table::setDT(list(RGT_NSIDC = dat_item$RGT,
-                                      RGT_OpenAlt = NA_integer_,
-                                      Date_time = char_date))
-    }
-
-    tracks_dates_RGT[[char_date]] = op_tra
+    failed[item] = is.null(op_tra)                                  # getTracks() returns NULL if the request fails
+    tracks[[item]] = if (!failed[item] && nrow(op_tra) > 0) op_tra[[1]] else NA_integer_
   }
 
-  tracks_dates_RGT = data.table::rbindlist(tracks_dates_RGT, use.names = TRUE)
-  re_order_cols = c('Date_time', 'RGT_OpenAlt', 'RGT_NSIDC')
-  tracks_dates_RGT = tracks_dates_RGT[, ..re_order_cols]
+  if (any(failed)) {
+    warning(glue::glue("The OpenAltimetry request failed for {sum(failed)} of {length(failed)} dates, for which 'RGT_OpenAlt' is NA: {toString(unq_dates[failed])}"), call. = F)
+  }
+
+  # one block per input row, with all OpenAltimetry RGTs of its date
+  tracks = tracks[match(dates, unq_dates)]
+  n_tracks = lengths(tracks)
+  tracks_dates_RGT = data.table::setDT(list(Date_time = rep(dates, n_tracks),
+                                            RGT_OpenAlt = unlist(tracks),
+                                            RGT_NSIDC = rep(nsidc_rgts$RGT, n_tracks)))
   if (verbose) compute_elapsed_time(time_start = t_start)
 
   return(tracks_dates_RGT)

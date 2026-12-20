@@ -360,7 +360,7 @@ verify_RGTs = function(nsidc_rgts, bbx_aoi, verbose = FALSE, ...) {
   tracks = tracks[match(dates, unq_dates)]
   n_tracks = lengths(tracks)
   tracks_dates_RGT = data.table::setDT(list(Date_time = rep(dates, n_tracks),
-                                            RGT_OpenAlt = unlist(tracks),
+                                            RGT_OpenAlt = if (length(tracks) > 0) unlist(tracks) else integer(0),      # unlist() of an empty list is NULL
                                             RGT_NSIDC = rep(nsidc_rgts$RGT, n_tracks)))
   if (verbose) compute_elapsed_time(time_start = t_start)
 

@@ -12,6 +12,7 @@
     * All input rows are returned. Previously, if the input had more than one RGT for the same date, only the last one was kept. Each input row now gives one row per OpenAltimetry RGT of its date, or a single row with NA in the *RGT_OpenAlt* column if there is none. An OpenAltimetry RGT can therefore appear more than once per date.
     * If an OpenAltimetry request fails, the *RGT_OpenAlt* column is NA for this date and a warning gives the dates of the failed requests. Previously the function stopped with an error and the results of the other dates were lost.
     * Each date is requested once and not once per input row, therefore the function is faster.
+    * An input without rows gives a *data.table* without rows. Previously the function stopped with an error.
     * I adjusted the examples of `get_atlas_data()` and the *IceSat-2_Atlas_products_HTML* vignette to the new output.
 * I fixed the `vsi_kml_from_zip()` function for *download_zip = FALSE*, which is also the default of `vsi_nominal_orbits_wkt()` and `vsi_time_specific_orbits_wkt()` (the results do not change):
     * The time specific orbits gave an error, because recent GDAL versions print only the first 100 files of a .zip file. The complete list of files is now read from the end of the .zip file with HTTP range requests, without downloading the .zip file.

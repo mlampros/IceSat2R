@@ -13,7 +13,7 @@ available_RGTs(
 \arguments{
 \item{only_cycle_names}{a boolean. If TRUE then only the RGT (Reference Ground Track) cycle names will be returned. Otherwise all orbit files, dates and cycle names.}
 
-\item{technical_specs_url}{a character string specifying the technical specs website}
+\item{technical_specs_url}{a character string specifying the technical specs website. If it can not be read, the orbits table of the package is used and a message gives the reason and the last date of this table}
 
 \item{verbose}{a boolean. If TRUE then information will be printed out in the console}
 }

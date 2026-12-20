@@ -121,18 +121,38 @@ latest_orbits <- function(technical_specs_url = "https://icesat-2.gsfc.nasa.gov/
 }
 
 
+#' Orbits of the technical specs website or, if it can not be read, of the orbits table of the package
+#'
+#' @param technical_specs_url a character string specifying the technical specs website
+#' @param verbose a boolean. If TRUE then information will be printed out in the console
+#'
+#' @return a 'data.table' object with the columns of the 'latest_orbits()' function. If the orbits table of the package is used, a message gives the reason and the last date of the table, independent of the 'verbose' parameter
+#'
+#' @importFrom glue glue
+#' @importFrom data.table fread
+#'
+#' @keywords internal
+latest_or_bundled_orbits <- function(technical_specs_url, verbose = FALSE) {
+  tryCatch(latest_orbits(technical_specs_url = technical_specs_url, verbose = verbose), error = function(e) {
+    orbits <- data.table::fread(file = system.file("data_files", "technical_specs_urls.csv", package = "IceSat2R"), stringsAsFactors = F, header = T)
+    last_date <- max(as.Date(orbits$Date_to), na.rm = TRUE)
+    message(glue::glue("The orbits could not be read from '{technical_specs_url}' ({conditionMessage(e)}). The orbits table of the IceSat2R package is used, which ends on {last_date} and might be outdated!"))
+    orbits
+  })
+}
+
+
 #' Nominal mission orbits
 #'
 #' This function allows the user to view the nominal orbits (all or a selection)
 #'
 #' @param orbit_area either NULL or a character string specifying the earth partition to use, it can be one of 'antarctic', 'arctic', 'western_hemisphere' and 'eastern_hemisphere'
-#' @param technical_specs_url a character string specifying the technical specs website
+#' @param technical_specs_url a character string specifying the technical specs website. If it can not be read, the orbits table of the package is used and a message gives the reason and the last date of this table
 #' @param verbose a boolean. If TRUE then information will be printed out in the console
 #'
 #' @return a list object with the available nominal orbits
 #'
 #' @importFrom glue glue
-#' @importFrom data.table fread
 #'
 #' @references
 #'
@@ -165,11 +185,7 @@ available_nominal_orbits <- function(orbit_area = NULL,
                                      technical_specs_url = "https://icesat-2.gsfc.nasa.gov/science/specs",
                                      verbose = FALSE) {
   if (verbose) cat(glue::glue("The available Icesat-2 orbits will be red from '{technical_specs_url}' ..."), "\n")
-  avail_urls <- tryCatch(latest_orbits(technical_specs_url = technical_specs_url, verbose = verbose), error = function(e) e)
-  if (inherits(avail_urls, "error")) {
-    if (verbose) message(glue::glue("The 'latest_orbits()' function gave the following error: '{avail_urls$message}'! The existing orbits file will be uploaded!"))
-    avail_urls <- data.table::fread(file = system.file("data_files", "technical_specs_urls.csv", package = "IceSat2R"), stringsAsFactors = F, header = T)
-  }
+  avail_urls <- latest_or_bundled_orbits(technical_specs_url = technical_specs_url, verbose = verbose)
 
   nom_orb <- subset(avail_urls, Type == "Nominal")
 
@@ -362,13 +378,12 @@ overall_mission_orbits <- function(orbit_area,
 #' This function returns the url's of all Reference Ground Track (RGT) cycles. Moreover, it returns the dates that belong to each RGT cycle and the names of the RGT cycles.
 #'
 #' @param only_cycle_names a boolean. If TRUE then only the RGT (Reference Ground Track) cycle names will be returned. Otherwise all orbit files, dates and cycle names.
-#' @param technical_specs_url a character string specifying the technical specs website
+#' @param technical_specs_url a character string specifying the technical specs website. If it can not be read, the orbits table of the package is used and a message gives the reason and the last date of this table
 #' @param verbose a boolean. If TRUE then information will be printed out in the console
 #'
 #' @return a list object with the available orbit files, dates and cycle names
 #'
 #' @importFrom glue glue
-#' @importFrom data.table fread
 #'
 #' @references
 #'
@@ -405,11 +420,7 @@ available_RGTs <- function(only_cycle_names = FALSE,
                            technical_specs_url = "https://icesat-2.gsfc.nasa.gov/science/specs",
                            verbose = FALSE) {
   if (verbose) cat(glue::glue("The available Icesat-2 orbits will be red from '{technical_specs_url}' ..."), "\n")
-  avail_urls <- tryCatch(latest_orbits(technical_specs_url = technical_specs_url, verbose = verbose), error = function(e) e)
-  if (inherits(avail_urls, "error")) {
-    if (verbose) message(glue::glue("The 'latest_orbits()' function gave the following error: '{avail_urls$message}'! The existing orbits file will be uploaded!"))
-    avail_urls <- data.table::fread(file = system.file("data_files", "technical_specs_urls.csv", package = "IceSat2R"), stringsAsFactors = F, header = T)
-  }
+  avail_urls <- latest_or_bundled_orbits(technical_specs_url = technical_specs_url, verbose = verbose)
 
   time_spec <- subset(avail_urls, Type == "Time_Specific")
   time_spec$Date_from <- as.Date(time_spec$Date_from)

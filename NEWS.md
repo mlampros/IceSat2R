@@ -24,6 +24,7 @@
     * Each query is sent once. Previously the *csv* and *zip* output formats sent the same query twice, therefore the data was downloaded twice.
     * If the download of a *zip* file fails, the functions return NULL and a message gives the reason. Previously an error page could be saved as the .zip file. An existing file in *file_path_zip* is replaced only after a complete download.
     * An invalid extension of the *file_path_zip* parameter gives an error before the query is sent.
+* If the technical specs website can not be read, the `available_nominal_orbits()` and `available_RGTs()` functions, and the functions that use them such as `revisit_time_RGTs()`, always give a message with the reason and the last date of the orbits table of the package, which is used instead. Previously the message was shown only with *verbose = TRUE* (the results do not change).
 
 ## IceSat2R 1.1.1
 

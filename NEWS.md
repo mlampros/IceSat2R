@@ -4,7 +4,7 @@
 * I fixed the `time_specific_orbits()` and `vsi_time_specific_orbits_wkt()` functions (the results can change):
     * A point exactly at midnight, which has no time in the .kml files, removed the time of day from all rows of the *Date_time* column. It is now read as "00:00:00" and the other rows keep their time.
     * The *Date_time* column is now of type *POSIXct* in UTC (previously *POSIXlt* in the time zone of the R session), so that the dates do not depend on the time zone and the output can be saved with *sf::st_write()*. The printed date and time are the same.
-    * `vsi_time_specific_orbits_wkt()` returns only the points between *date_from* and *date_to* (both included, in UTC). Previously it returned all points of the selected RGTs in the intersected RGT cycles. If there are no points between the two dates it returns an empty list.
+    * `vsi_time_specific_orbits_wkt()` returns only the points between *date_from* and *date_to* (both included, in UTC). Previously it returned all points of the selected RGTs in the intersected RGT cycles. If there are no points between the two dates it returns an empty list. I adjusted the output in the *IceSat-2_Virtual_File_System_Orbits_HTML* vignette.
     * `vsi_time_specific_orbits_wkt()` works for the RGT cycle 1 too. The *day_of_year* and *cycle* columns are NA for this cycle, because its files do not include them.
     * Each .kml file is read once and not once per point, and the *threads* parameter of `time_specific_orbits()` distributes the files, therefore both functions are faster.
 * I fixed the `verify_RGTs()` function (the results can change):

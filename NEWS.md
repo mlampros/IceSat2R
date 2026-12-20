@@ -1,4 +1,33 @@
 
+## IceSat2R 1.1.2
+
+* I fixed the `time_specific_orbits()` and `vsi_time_specific_orbits_wkt()` functions (the results can change):
+    * A point exactly at midnight, which has no time in the .kml files, removed the time of day from all rows of the *Date_time* column. It is now read as "00:00:00" and the other rows keep their time.
+    * The *Date_time* column is now of type *POSIXct* in UTC (previously *POSIXlt* in the time zone of the R session), so that the dates do not depend on the time zone and the output can be saved with *sf::st_write()*. The printed date and time are the same.
+    * `vsi_time_specific_orbits_wkt()` returns only the points between *date_from* and *date_to* (both included, in UTC). Previously it returned all points of the selected RGTs in the intersected RGT cycles. If there are no points between the two dates it returns an empty list. I adjusted the output in the *IceSat-2_Virtual_File_System_Orbits_HTML* vignette.
+    * `vsi_time_specific_orbits_wkt()` works for the RGT cycle 1 too. The *day_of_year* and *cycle* columns are NA for this cycle, because its files do not include them.
+    * Each .kml file is read once and not once per point, and the *threads* parameter of `time_specific_orbits()` distributes the files, therefore both functions are faster.
+* The new tests require version 3.1.7 or newer of the suggested *testthat* package (previously 3.0.0).
+* I fixed the `verify_RGTs()` function (the results can change):
+    * All input rows are returned. Previously, if the input had more than one RGT for the same date, only the last one was kept. Each input row now gives one row per OpenAltimetry RGT of its date, or a single row with NA in the *RGT_OpenAlt* column if there is none. An OpenAltimetry RGT can therefore appear more than once per date.
+    * If an OpenAltimetry request fails, the *RGT_OpenAlt* column is NA for this date and a warning gives the dates of the failed requests. Previously the function stopped with an error and the results of the other dates were lost.
+    * Each date is requested once and not once per input row, therefore the function is faster.
+    * An input without rows gives a *data.table* without rows. Previously the function stopped with an error.
+    * I adjusted the examples of `get_atlas_data()` and the *IceSat-2_Atlas_products_HTML* vignette to the new output.
+* I fixed the `vsi_kml_from_zip()` function for *download_zip = FALSE*, which is also the default of `vsi_nominal_orbits_wkt()` and `vsi_time_specific_orbits_wkt()` (the results do not change):
+    * The time specific orbits gave an error, because recent GDAL versions print only the first 100 files of a .zip file. The complete list of files is now read from the end of the .zip file with HTTP range requests, without downloading the .zip file.
+    * The *gdalinfo* command of the operating system is not required any more and its warning is not shown.
+    * If the list can not be read (for example if the server does not support range requests), the error message gives the reason and suggests *download_zip = TRUE*.
+* I fixed the `select_aoi_global_grid` R6 class (the results can change):
+    * The *selected_areas_global_grid()* method returns each grid cell once. Previously a cell was repeated if it intersected more than one country of the selected area or more than one drawn polygon, and the printed number of cells and total area included the repeated cells.
+    * If the *area_of_interest* parameter is not a valid country or continent, the *draw_edit_aoi()* method opens the default map, as its message says. Previously it gave the error "object 'dat_bbx' not found".
+    * Deleting a drawn polygon on the map of the *draw_edit_aoi()* method removes only this polygon. Previously all drawn polygons were removed from the result, although the other ones were still visible on the map.
+* I modified the `get_atlas_data()`, `get_level3a_data()` and `getTracks()` functions (the results do not change):
+    * Each query is sent once. Previously the *csv* and *zip* output formats sent the same query twice, therefore the data was downloaded twice.
+    * If the download of a *zip* file fails, the functions return NULL and a message gives the reason. Previously an error page could be saved as the .zip file. An existing file in *file_path_zip* is replaced only after a complete download.
+    * An invalid extension of the *file_path_zip* parameter gives an error before the query is sent.
+* If the technical specs website can not be read, the `available_nominal_orbits()` and `available_RGTs()` functions, and the functions that use them such as `revisit_time_RGTs()`, always give a message with the reason and the last date of the orbits table of the package, which is used instead. Previously the message was shown only with *verbose = TRUE* (the results do not change).
+
 ## IceSat2R 1.1.1
 
 * I replaced the Binder (Rstudio) cloud instance with a Shinylive application that runs in the web browser (webR, WebAssembly) and is deployed to GitHub Pages ( https://mlampros.github.io/IceSat2R/app/ ). The application (*shinylive/app.R*) allows the user to draw an area of interest, select the 1- or 5-degree grid cells, view the Reference Ground Tracks (RGTs, Cycle 14) that cross each grid cell and copy the R code to download the data. The application does not load the IceSat2R namespace (the WebAssembly binary of the imported *lwgeom* package can not be loaded in webR), it uses only the leaflet draw toolbar files and the *RGT_cycle_14* data of the package. The new *.github/workflows/deploy-shinylive.yml* GitHub Action copies these files next to the application, exports it with *shinylive::export()* and pushes it to the *app* folder of the *gh-pages* branch, so that it co-exists with the pkgdown website. I also added a link to the application in the navigation bar of the pkgdown website.

@@ -25,7 +25,7 @@ vsi_nominal_orbits_wkt(
 
 \item{download_method}{a character string specifying the download method. Corresponds to the 'method' parameter of the 'utils::download.file()' function. Can be one of 'internal', 'wininet' (Windows only), 'libcurl', 'wget', 'curl' or 'auto'}
 
-\item{download_zip}{a boolean. If TRUE the .zip file will be first downloaded and then the .kml files will be returned, otherwise the 'gdalinfo' function will be used as input to the R 'system2()' function to read the .kml files without downloading the .zip file. The 'gdalinfo' command requires that the user has configured GDAL properly. Set the parameter 'download_zip' to TRUE if GDAL is not (properly) installed.}
+\item{download_zip}{a boolean. If TRUE the .zip file will be first downloaded and then the .kml files will be returned, otherwise only the list of files at the end of the .zip file will be read using HTTP range requests, without downloading the .zip file. If the server does not support range requests then the function gives an error and this parameter has to be set to TRUE.}
 
 \item{verbose}{a boolean. If TRUE then information will be printed out in the console}
 }

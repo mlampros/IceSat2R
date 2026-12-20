@@ -221,7 +221,7 @@ Takes the selected Area(s) of Interest (AOI) from the draw_edit_aoi() method and
 \if{html}{\out{</div>}}
 }
 \subsection{Returns}{
-either an 'sfc' object (if the initial 'area_of_interest' parameter is NULL) or an 'sf' object consisting of the n-degree grid cells
+either an 'sfc' object (if the initial 'area_of_interest' parameter is NULL or not a valid country or continent) or an 'sf' object consisting of the n-degree grid cells (each cell once)
 }
 }
 \if{html}{\out{<hr>}}

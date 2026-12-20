@@ -13,7 +13,7 @@ available_nominal_orbits(
 \arguments{
 \item{orbit_area}{either NULL or a character string specifying the earth partition to use, it can be one of 'antarctic', 'arctic', 'western_hemisphere' and 'eastern_hemisphere'}
 
-\item{technical_specs_url}{a character string specifying the technical specs website}
+\item{technical_specs_url}{a character string specifying the technical specs website. If it can not be read, the orbits table of the package is used and a message gives the reason and the last date of this table}
 
 \item{verbose}{a boolean. If TRUE then information will be printed out in the console}
 }

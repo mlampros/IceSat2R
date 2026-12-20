@@ -276,11 +276,13 @@ select_aoi_global_grid <- R6::R6Class("select_aoi_global_grid",
                                              })
                                            })
 
-                                           shiny::observeEvent(input$undefined_draw_deleted_features, {                       # 'delete' all existing features (and return or re-draw)
+                                           shiny::observeEvent(input$undefined_draw_deleted_features, {                       # 'delete' existing feature(s): the event includes only the deleted ones
 
-                                             if (shiny::isTruthy(input$undefined_draw_deleted_features)) {
-                                               draw_obj <<- list()
-                                             }
+                                             deleted_ids <- unlist(lapply(input$undefined_draw_deleted_features$features, function(x) {
+                                               x$properties$`_leaflet_id`
+                                             }))
+
+                                             draw_obj <<- Filter(function(x) !isTRUE(x$properties$`_leaflet_id` %in% deleted_ids), draw_obj)
                                            })
 
                                            shiny::observeEvent(input$done, {
@@ -315,6 +317,8 @@ select_aoi_global_grid <- R6::R6Class("select_aoi_global_grid",
 
                                          # if (!degrees %in% c(1.0, 5.0)) stop("The 'OpenAltimetry' API allows up to 1-degree bounding box queries for 'atl03' and up to 5-degree bounding box queries for the 'atl06', 'atl07', 'atl08', 'atl10', 'atl12' and 'atl13' products!", call. = F)      # throwing an error is too strict, because it is possible that the user might want to create a bigger-sized grid
                                          if (!degrees %in% c(1.0, 5.0)) message("The 'OpenAltimetry' API allows up to 1-degree bounding box queries for 'atl03' and up to 5-degree bounding box queries for the 'atl06', 'atl07', 'atl08', 'atl10', 'atl12' and 'atl13' products!")
+
+                                         dat_bbx = dat_aoi = NULL                                   # stays NULL without an 'area_of_interest' or if the country or continent is invalid
 
                                          if (!is.null(self$area_of_interest)) {
                                            if (inherits(self$area_of_interest, 'character') & length(self$area_of_interest) == 1) {
@@ -351,10 +355,6 @@ select_aoi_global_grid <- R6::R6Class("select_aoi_global_grid",
                                              stop("Input to the 'area_of_interest' parameter must be either a character string (country, continent) or a numeric named vector (bounding box consisting of 'xmin', 'xmax', 'ymin', 'ymax')!", call. = F)
                                            }
                                          }
-                                         else {
-                                           dat_bbx = NULL
-                                           dat_aoi = NULL
-                                         }
 
                                          if (!is.null(dat_bbx) & !is.null(dat_aoi)) {
 
@@ -374,7 +374,7 @@ select_aoi_global_grid <- R6::R6Class("select_aoi_global_grid",
                                              stop(glue::glue("The bounding box ('xmin', 'xmax', 'ymin', 'ymax') does not intersect with the computed global grid of '{degrees}' degrees!"), call. = F)
                                            }
                                            else {
-                                             private$dat_aoi = dat_aoi_grid[idx_inters$col.id, , drop = FALSE]
+                                             private$dat_aoi = dat_aoi_grid[unique(idx_inters$col.id), , drop = FALSE]          # a cell can intersect more than one country
                                            }
                                          }
                                          else {
@@ -411,7 +411,7 @@ select_aoi_global_grid <- R6::R6Class("select_aoi_global_grid",
                                        #'
                                        #' @param plot_data a boolean specifying if the selected from the user AOI's and the corresponding grid cells should be plotted side by side. If FALSE then only the simple features object will be returned. If TRUE and the initial 'area_of_interest' parameter is NULL then a single plot will be displayed.
                                        #'
-                                       #' @return either an 'sfc' object (if the initial 'area_of_interest' parameter is NULL) or an 'sf' object consisting of the n-degree grid cells
+                                       #' @return either an 'sfc' object (if the initial 'area_of_interest' parameter is NULL or not a valid country or continent) or an 'sf' object consisting of the n-degree grid cells (each cell once)
 
                                        selected_areas_global_grid = function(plot_data = FALSE) {
 
@@ -457,7 +457,7 @@ select_aoi_global_grid <- R6::R6Class("select_aoi_global_grid",
                                                if (nrow(inters) == 0) stop("I expect that there is an intersection between the selected area and the global grid!", call. = F)
 
                                                if (self$verbose) cat("The relevant polygons will be extracted ...\n")
-                                               dat_products = private$dat_aoi[inters$col.id, , drop = FALSE]
+                                               dat_products = private$dat_aoi[unique(inters$col.id), , drop = FALSE]            # a cell can intersect more than one drawn polygon
 
                                                if (self$verbose) cat(glue::glue("Number of grid cells: {nrow(dat_products)}  Total km^2 area (all grid cells): {round(x = sum(dat_products$area, na.rm = T), digits = 2)}"), '\n')
 

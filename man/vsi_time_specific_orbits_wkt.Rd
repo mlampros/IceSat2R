@@ -27,7 +27,7 @@ vsi_time_specific_orbits_wkt(
 \item{verbose}{a boolean. If TRUE then information will be printed out in the console}
 }
 \value{
-a list of 'sf' objects where each sublist will represent a different RGT cycle
+an 'sf' object with the points of the selected Reference Ground Tracks between 'date_from' and 'date_to' (both dates are included, in UTC), or an empty list if there are no such points. The 'Date_time' column is of type 'POSIXct' (UTC). The 'day_of_year' and 'cycle' columns are NA for the RGT cycle 1, because its files do not include them
 }
 \description{
 Utilizing Virtual File Systems (vsi) and Well Known Text (WKT) to access the 'time specific orbits'

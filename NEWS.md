@@ -1,4 +1,13 @@
 
+## IceSat2R 1.1.2
+
+* I fixed the `time_specific_orbits()` and `vsi_time_specific_orbits_wkt()` functions (the results can change):
+    * A point exactly at midnight, which has no time in the .kml files, removed the time of day from all rows of the *Date_time* column. It is now read as "00:00:00" and the other rows keep their time.
+    * The *Date_time* column is now of type *POSIXct* in UTC (previously *POSIXlt* in the time zone of the R session), so that the dates do not depend on the time zone and the output can be saved with *sf::st_write()*. The printed date and time are the same.
+    * `vsi_time_specific_orbits_wkt()` returns only the points between *date_from* and *date_to* (both included, in UTC). Previously it returned all points of the selected RGTs in the intersected RGT cycles. If there are no points between the two dates it returns an empty list.
+    * `vsi_time_specific_orbits_wkt()` works for the RGT cycle 1 too. The *day_of_year* and *cycle* columns are NA for this cycle, because its files do not include them.
+    * Each .kml file is read once and not once per point, and the *threads* parameter of `time_specific_orbits()` distributes the files, therefore both functions are faster.
+
 ## IceSat2R 1.1.1
 
 * I replaced the Binder (Rstudio) cloud instance with a Shinylive application that runs in the web browser (webR, WebAssembly) and is deployed to GitHub Pages ( https://mlampros.github.io/IceSat2R/app/ ). The application (*shinylive/app.R*) allows the user to draw an area of interest, select the 1- or 5-degree grid cells, view the Reference Ground Tracks (RGTs, Cycle 14) that cross each grid cell and copy the R code to download the data. The application does not load the IceSat2R namespace (the WebAssembly binary of the imported *lwgeom* package can not be loaded in webR), it uses only the leaflet draw toolbar files and the *RGT_cycle_14* data of the package. The new *.github/workflows/deploy-shinylive.yml* GitHub Action copies these files next to the application, exports it with *shinylive::export()* and pushes it to the *app* folder of the *gh-pages* branch, so that it co-exists with the pkgdown website. I also added a link to the application in the navigation bar of the pkgdown website.

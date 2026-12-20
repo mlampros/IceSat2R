@@ -529,6 +529,79 @@ revisit_time_RGTs <- function(RGT_cycle = NULL,
 
 
 
+#' Read all layers of a time specific orbits .kml file
+#'
+#' @param kml_file a character string specifying the path (or the virtual path) of the .kml file
+#' @param wkt_filter either NULL, or a Well Known Text (WKT) character string to restrict the features to an area of interest
+#' @param verbose a boolean. If TRUE then information will be printed out in the console
+#' @return an 'sf' object with the features that have a description (the points of the track), in the order of the layers
+#'
+#' @keywords internal
+#' @noRd
+
+read_orbit_kml <- function(kml_file, wkt_filter = NULL, verbose = FALSE) {
+  NAMS <- sf::st_layers(dsn = kml_file)$name
+  if (length(NAMS) == 0) stop(glue::glue("The file '{basename(kml_file)}' does not include any layers!"), call. = F)
+
+  # every point is a separate layer: a single query reads all of them by parsing the file once
+  NAMS <- gsub("\"", "\\\"", NAMS, fixed = TRUE)
+  sql_query <- paste0("SELECT * FROM \"", NAMS, "\"", collapse = " UNION ALL ")
+  dat <- sf::st_read(dsn = kml_file, query = sql_query, wkt_filter = if (is.null(wkt_filter)) character(0) else wkt_filter, quiet = TRUE)
+  sf::st_geometry(dat) <- "geometry" # the name that a layer has if it is read without a query
+
+  idx_descr <- which(tolower(colnames(dat)) == "description") # "Description" on Macintosh (osx), see: https://github.com/mlampros/IceSat2R/issues/9#issuecomment-1152020607
+  if (length(idx_descr) == 0) stop("The 'D(d)escription' column must exist in the data!", call. = F)
+  colnames(dat)[idx_descr[1]] <- "description"
+
+  # features without a description are not points of the track (normally a single "sfc_LINESTRING" per file)
+  descr_invalid <- is.na(dat$description) | dat$description == ""
+  if (verbose & any(descr_invalid)) message(glue::glue("{sum(descr_invalid)} feature(s) without a valid 'description' will be removed!"))
+  dat[!descr_invalid, ]
+}
+
+
+#' Replace the 'description' column of the time specific orbits with the 'RGT', 'Date_time', 'day_of_year' and 'cycle' columns
+#'
+#' The items of a description are separated by a newline or by a space, for instance "RGT 1264 16-Dec-2020 00:01:00 DOY 351 Cycle 9". The time
+#' is missing if it is exactly midnight, and the files of the RGT cycle 1 do not include the day of the year ('DOY') and the cycle.
+#'
+#' @param sf_obj an 'sf' object, as returned by the 'read_orbit_kml()' function
+#' @return the input 'sf' object with the new columns, where 'Date_time' is of type 'POSIXct' (UTC)
+#'
+#' @keywords internal
+#' @noRd
+
+add_orbit_columns <- function(sf_obj) {
+  descr <- as.character(sf_obj$description)
+  extract_item <- function(pattern) {
+    idx <- regexpr(pattern = pattern, text = descr, perl = TRUE)
+    res <- rep(NA_character_, length(descr))
+    res[idx != -1] <- regmatches(descr, idx)
+    res
+  }
+
+  RGT <- as.integer(extract_item("RGT\\s+\\K\\d+"))
+  dates <- extract_item("\\d{1,2}-[A-Za-z]{3}-\\d{4}")
+  times <- extract_item("\\d{1,2}:\\d{2}:\\d{2}")
+  times[!grepl(":", descr, fixed = TRUE)] <- "00:00:00" # midnight
+
+  # the month names are always in English, therefore "%b" might not work for a specific system locale
+  months <- match(tolower(gsub("[^A-Za-z]", "", dates)), tolower(month.abb))
+  Date_time <- as.POSIXct(paste(sub("-.*", "", dates), months, sub(".*-", "", dates), times), format = "%d %m %Y %H:%M:%S", tz = "UTC")
+
+  idx_na <- which(is.na(RGT) | is.na(Date_time))
+  if (length(idx_na) > 0) stop(glue::glue("The RGT, the date or the time could not be read from the description '{descr[idx_na[1]]}'!"), call. = F)
+
+  sf_obj$description <- NULL
+  sf_obj$RGT <- RGT
+  sf_obj$Date_time <- Date_time
+  sf_obj$day_of_year <- as.integer(extract_item("DOY\\s+\\K\\d+"))
+  sf_obj$cycle <- as.integer(extract_item("Cycle\\s+\\K\\d+"))
+  sf_obj
+}
+
+
+
 #' Time Specific Orbits
 #'
 #' This function shows the reference ground track time and locations for specific date ranges. "Updated KML files have been posted to the 'tech-specs'
@@ -538,12 +611,12 @@ revisit_time_RGTs <- function(RGT_cycle = NULL,
 #'
 #' @param date_from either NULL or a character string specifying the start date in the format 'yyyy-MM-dd' (such as '2020-01-01'). If this parameter is NULL then the 'RGT_cycle' parameter must be specified
 #' @param date_to either NULL or a character string specifying the end date in the format 'yyyy-MM-dd' (such as '2020-01-01'). If this parameter is NULL then the 'RGT_cycle' parameter must be specified
-#' @param RGT_cycle a character vector specifying the RGT (Reference Ground Track) cycle(s) (the specific revisit times of ICESAT-2). This parameter can be greater or equal to 1 with a maximum 'RGT-cycle' names as determined by the output of the 'available_RGTs(only_cycle_names = TRUE)' function. The computation time of a single 'RGT-cycle' might take approximately 15 minutes utilizing 8 threads (in parallel) and require approximately 2 GB of memory.
+#' @param RGT_cycle a character vector specifying the RGT (Reference Ground Track) cycle(s) (the specific revisit times of ICESAT-2). This parameter can be greater or equal to 1 with a maximum 'RGT-cycle' names as determined by the output of the 'available_RGTs(only_cycle_names = TRUE)' function. The processing of a single 'RGT-cycle' might take approximately 1 minute utilizing 4 threads (in parallel), in addition to the download of the .zip file (approximately 150 MB).
 #' @param download_method a character string specifying the download method. Corresponds to the 'method' parameter of the 'utils::download.file()' function. Can be one of 'internal', 'wininet' (Windows only), 'libcurl', 'wget', 'curl' or 'auto'
-#' @param threads an integer that specifies the number of threads to use in parallel when processing the data
+#' @param threads an integer that specifies the number of threads to use in parallel when processing the data (each thread processes different files)
 #' @param verbose a boolean. If TRUE then information will be printed out in the console
 #'
-#' @return an 'sf' object that will include one or more Reference Ground Tracks  (see the 'RGT' column of the output object)
+#' @return an 'sf' object that will include one or more Reference Ground Tracks  (see the 'RGT' column of the output object). The 'Date_time' column is of type 'POSIXct' (UTC). The 'day_of_year' and 'cycle' columns are NA for the RGT cycle 1, because its files do not include them
 #'
 #' @references
 #'
@@ -752,8 +825,6 @@ time_specific_orbits <- function(date_from = NULL,
       t_proc <- proc.time()
     }
 
-    sf_objs <- list()
-
     if (threads > 1 & LEN_subset > 1) {
       if (verbose) cat(glue::glue("Parallel processing of {LEN_subset} .kml files using  {threads}  threads starts ..."), "\n")
 
@@ -769,206 +840,26 @@ time_specific_orbits <- function(date_from = NULL,
       if (verbose) cat(glue::glue("Sequential processing of {LEN_subset} .kml files using a single thread starts ..."), "\n")
     }
 
-    for (idx in 1:LEN_subset) {
-      if (verbose) {
-        message("FILE: ", idx, "/", LEN_subset, "\r", appendLF = FALSE)
-        utils::flush.console()
+    read_kml <- read_orbit_kml # a local copy, so that 'foreach' exports the function to the workers
+
+    if (threads > 1 & LEN_subset > 1) {
+      sf_objs <- foreach::foreach(i = 1:LEN_subset) %dopar% {
+        read_kml(file.path(tmp_orbits_dir, merg_dat$files[i]), verbose = verbose)
       }
-
-      FILE <- merg_dat$files[idx]
-      iter_file <- file.path(tmp_orbits_dir, FILE)
-      lrs <- sf::st_layers(dsn = iter_file)
-      NAMS <- lrs$name
-      if (length(NAMS) == 0) stop(glue::glue("The file '{FILE}' does not include any layers!"), call. = F)
-      nam_file <- gsub(".kml", "", FILE)
-      LEN_nams <- length(NAMS)
-
-      if (threads > 1 & LEN_subset > 1) {
-        inner_obj <- foreach::foreach(i = 1:LEN_nams) %dopar% {
-          LAYER <- NAMS[i]
-          lr_dat <- sf::st_read(dsn = iter_file, layer = LAYER, quiet = T) # I expect each .kml file to consist of a single 'sfc_POINT'
-          lr_dat
+    } else {
+      sf_objs <- lapply(1:LEN_subset, function(idx) {
+        if (verbose) {
+          message("FILE: ", idx, "/", LEN_subset, "\r", appendLF = FALSE)
+          utils::flush.console()
         }
-      } else {
-        inner_obj <- lapply(1:LEN_nams, function(x) {
-          LAYER <- NAMS[x]
-          lr_dat <- sf::st_read(dsn = iter_file, layer = LAYER, quiet = T) # I expect each .kml file to consist of a single 'sfc_POINT'
-          lr_dat
-        })
-      }
-
-      # class_obj = as.vector(unlist(lapply(inner_obj, function(x) class(sf::st_geometry(x))[1])))                      # I expect each sublist to be of type "sfc_POINT" and normally observations which are not (and can be for instance "sfc_LINESTRING") won't have a description column either. Therefore use the next line for removal
-      descr_not_idx <- which(as.vector(unlist(lapply(inner_obj, function(x) {
-        colnams <- colnames(x)
-        if ("description" %in% colnams) {
-          verify_descr <- (is.na(x$description) | x$description == "")
-        } else if ("Description" %in% colnams) {
-          verify_descr <- (is.na(x$Description) | x$Description == "") # In Macintosh (osx) the "description" column appears with an upper case "D" as "Description", see the following issue: https://github.com/mlampros/IceSat2R/issues/9#issuecomment-1152020607
-        } else {
-          stop("The 'D(d)escription' column must exist in every sublist!", call. = F)
-        }
-        verify_descr
-      }))))
-
-      LEN_exc <- length(descr_not_idx)
-      if (LEN_exc > 0) {
-        if (verbose) message(glue::glue("{LEN_exc} output sublist did not have a valid 'description' and will be removed!"))
-        inner_obj <- inner_obj[-descr_not_idx]
-      }
-
-      inner_obj <- sf::st_as_sf(data.table::rbindlist(inner_obj))
-      sf_objs[[glue::glue("{nam_file}")]] <- inner_obj
+        read_kml(file.path(tmp_orbits_dir, merg_dat$files[idx]), verbose = verbose)
+      })
     }
 
     sf_objs <- sf::st_as_sf(data.table::rbindlist(sf_objs))
 
     if (verbose) cat("The 'description' column of the output data will be processed ...\n")
-    # descr_proc = strsplit(x = sf_objs$description, split = '[ \n]')                           # split either by newline or by space  [ it's wrong because it splits the date and time too ]
-
-    colnams_dtbl <- colnames(sf_objs)
-    flag_upper_descr <- FALSE
-    if ("description" %in% colnams_dtbl) { # see previous exception regarding "D(d)escription" (here I assume that only "description" or "Description" cases exist)
-      sf_objs$description <- as.character(sf_objs$description)
-      descr_proc <- strsplit(x = sf_objs$description, split = "\n")
-    } else {
-      sf_objs$Description <- as.character(sf_objs$Description)
-      # ---- PREVIOUS CODE (commented out) ----
-      # descr_proc <- strsplit(x = sf_objs$Description, split = " ") # in case that I have a 'Description' column, split by empty space
-      # # ........................................................................... "start" error case with missing 'time' for midnight on Windows
-      # len_desc <- lapply(descr_proc, function(x) length(x)) |>
-      #   unlist() |>
-      #   table()
-      # len_desc <- as.integer(names(len_desc)[which.max(len_desc)])
-      # # If the modal token count is odd, the expected even length is len_desc + 1.
-      # # This handles the case where NASA changed the orbit-file Description format
-      # # so that ALL rows now omit the time (i.e. the midnight-missing format
-      # # became the majority rather than the exception).
-      # len_desc_even <- if (len_desc %% 2 == 0) len_desc else len_desc + 1L
-      # chk_row_items <- as.vector(unlist(lapply(descr_proc, function(x) (length(x) %% 2) == 0))) # check that I have an even number of columns (normally 8 but can be fewer too) then concatenate the columns by pairs of consecutive items
-      # if (!all(chk_row_items)) {
-      #   idx_not <- which(!chk_row_items)
-      #   for (idx_i in idx_not) {
-      #     item_i <- descr_proc[[idx_i]]
-      #     if (length(item_i) == (len_desc_even - 1)) { # we expect that only the time is missing
-      #       # This is the current exception:
-      #       # RGT 1264 15-Dec-2020 DOY 350 Cycle 9                         # midnight time is missing, i.e. "00:00:00" (time)
-      #       # RGT 1264 16-Dec-2020 00:01:00 DOY 351 Cycle 9                # after midnight case (as expected)
-      #       item_i <- append(x = item_i, values = "00:00:00", after = 3) # add the time after the date
-      #       descr_proc[[idx_i]] <- item_i
-      #     } else { # throw an error in any other case
-      #       len_dif <- len_desc_even - length(item_i)
-      #       stop(glue::glue("We expect a difference of maximum one and received a difference of length {len_dif}, which means {len_dif} attributes are missing from the character string!"))
-      #     }
-      #   }
-      # }
-      # chk_row_items <- as.vector(unlist(lapply(descr_proc, function(x) (length(x) %% 2) == 0)))
-      # if (!all(chk_row_items)) {
-      #   stop("We expect after the code adjustments to receive equal length of vector (split) character strings!")
-      # }
-      # # ........................................................................... "end" error case with missing 'time' for midnight on Windows
-      # descr_proc <- lapply(descr_proc, function(x) {
-      #   seq_item <- seq(from = 1, to = length(x), by = 2)
-      #   sapply(seq_item, function(y) paste(c(x[y], x[y + 1]), collapse = " "))
-      # })
-      # flag_upper_descr <- TRUE
-      # ---- END PREVIOUS CODE ----
-      # Detect whether Description entries use newline separators (new NASA KMZ format <U+2014>
-      # CRLF on Windows) or space separators (classic Windows/macOS format).
-      # When CRLF is embedded in space-split tokens (e.g. "1264\r\n15-Dec-2020"), both
-      # idx_rgt and idx_date_time resolve to the same column and the second setnames call
-      # silently overwrites the first, making descr_proc[["RGT"]] return NULL.
-      non_empty_idx <- which(nchar(sf_objs$Description) > 0 & !is.na(sf_objs$Description))
-      uses_newlines <- length(non_empty_idx) > 0 &&
-        grepl("[\r\n]", sf_objs$Description[[non_empty_idx[[1]]]], perl = TRUE)
-      if (uses_newlines) {
-        # New format: Description uses CR/LF separators <U+2014> identical logical structure to
-        # the lowercase "description" path, so split the same way.
-        descr_proc <- strsplit(x = sf_objs$Description, split = "[\r\n]+", perl = TRUE)
-      } else {
-        # Classic format: Description uses space-separated tokens that must be paired.
-        descr_proc <- strsplit(x = sf_objs$Description, split = " ") # in case that I have a 'Description' column, split by empty space
-        # ........................................................................... "start" error case with missing 'time' for midnight on Windows
-        len_desc <- lapply(descr_proc, function(x) length(x)) |>
-          unlist() |>
-          table()
-        len_desc <- as.integer(names(len_desc)[which.max(len_desc)])
-        # If the modal token count is odd, the expected even length is len_desc + 1.
-        # This handles the case where NASA changed the orbit-file Description format
-        # so that ALL rows now omit the time (i.e. the midnight-missing format
-        # became the majority rather than the exception).
-        len_desc_even <- if (len_desc %% 2 == 0) len_desc else len_desc + 1L
-        chk_row_items <- as.vector(unlist(lapply(descr_proc, function(x) (length(x) %% 2) == 0))) # check that I have an even number of columns (normally 8 but can be fewer too) then concatenate the columns by pairs of consecutive items
-        if (!all(chk_row_items)) {
-          idx_not <- which(!chk_row_items)
-          for (idx_i in idx_not) {
-            item_i <- descr_proc[[idx_i]]
-            if (length(item_i) == (len_desc_even - 1)) { # we expect that only the time is missing
-              # This is the current exception:
-              # RGT 1264 15-Dec-2020 DOY 350 Cycle 9                         # midnight time is missing, i.e. "00:00:00" (time)
-              # RGT 1264 16-Dec-2020 00:01:00 DOY 351 Cycle 9                # after midnight case (as expected)
-              item_i <- append(x = item_i, values = "00:00:00", after = 3) # add the time after the date
-              descr_proc[[idx_i]] <- item_i
-            } else { # throw an error in any other case
-              len_dif <- len_desc_even - length(item_i)
-              stop(glue::glue("We expect a difference of maximum one and received a difference of length {len_dif}, which means {len_dif} attributes are missing from the character string!"))
-            }
-          }
-        }
-        chk_row_items <- as.vector(unlist(lapply(descr_proc, function(x) (length(x) %% 2) == 0)))
-        if (!all(chk_row_items)) {
-          stop("We expect after the code adjustments to receive equal length of vector (split) character strings!")
-        }
-        # ........................................................................... "end" error case with missing 'time' for midnight on Windows
-        descr_proc <- lapply(descr_proc, function(x) {
-          seq_item <- seq(from = 1, to = length(x), by = 2)
-          sapply(seq_item, function(y) paste(c(x[y], x[y + 1]), collapse = " "))
-        })
-      }
-      flag_upper_descr <- TRUE
-    }
-    descr_proc <- data.table::as.data.table(do.call(rbind, descr_proc))
-
-    # ............................................................................................................................................
-    # !! IMPORTANT !! There was a case where only 'RGT' and 'Date_time' were returned. I have to include the other 2 columns too by using NA's
-    #                 I have to guess the column-names based on the 1st row of the "descr_proc" data
-
-    samp_rownames <- as.vector(unlist(descr_proc[1, , drop = T]))
-    idx_rgt <- which(as.vector(unlist(lapply(gregexpr(pattern = "RGT", text = samp_rownames), function(x) all(x != -1)))))
-    if (length(idx_rgt) == 0) stop("I expect that the RGT column exists!", call. = F)
-
-    idx_date_time <- which(as.vector(unlist(lapply(gregexpr(pattern = "-", text = samp_rownames), function(x) all(x != -1)))))
-    if (length(idx_date_time) == 0) stop("I expect that the Date-Time column exists!", call. = F)
-
-    data.table::setnames(descr_proc, idx_rgt[1], "RGT")
-    data.table::setnames(descr_proc, idx_date_time[1], "Date_time")
-
-    idx_doy <- which(as.vector(unlist(lapply(gregexpr(pattern = "DOY", text = samp_rownames), function(x) all(x != -1)))))
-    if (length(idx_doy) == 0) {
-      descr_proc$DOY <- rep(NA_integer_, nrow(descr_proc))
-    } else {
-      data.table::setnames(descr_proc, idx_doy[1], "DOY")
-    }
-
-    idx_cycle <- which(as.vector(unlist(lapply(gregexpr(pattern = "Cycle", text = samp_rownames), function(x) all(x != -1)))))
-    if (length(idx_cycle) == 0) {
-      descr_proc$cycle <- rep(NA_integer_, nrow(descr_proc))
-    } else {
-      data.table::setnames(descr_proc, idx_cycle[1], "cycle")
-    }
-
-    # colnames(descr_proc) = c('RGT', 'Date_time', 'DOY', 'cycle')   # this is the order that normally appears in the output data
-    # ............................................................................................................................................
-
-    if (flag_upper_descr) {
-      sf_objs$Description <- NULL
-    } else {
-      sf_objs$description <- NULL
-    }
-
-    sf_objs$RGT <- as.integer(gsub("RGT ", "", descr_proc[["RGT"]])) # keep the integer from the character string which corresponds to the 'RGT'
-    sf_objs$Date_time <- descr_proc[["Date_time"]]
-    sf_objs$day_of_year <- as.integer(gsub("DOY ", "", descr_proc[["DOY"]])) # keep the integer from the character string which corresponds to the 'DOY'
-    sf_objs$cycle <- as.integer(gsub("Cycle ", "", descr_proc[["cycle"]])) # keep the integer from the character string which corresponds to the 'cycle'
+    sf_objs <- add_orbit_columns(sf_objs)
     sf_objs <- sf::st_zm(x = sf_objs, drop = T) # drop the Z dimension
 
     all_cycles[[CYCLE]] <- sf_objs
@@ -987,13 +878,6 @@ time_specific_orbits <- function(date_from = NULL,
   }
 
   all_cycles <- sf::st_as_sf(data.table::rbindlist(all_cycles))
-  # all_cycles$Date_time = strptime(x = all_cycles$Date_time, format = "%d-%b-%Y %H:%M:%S")          # convert to Date-Time ('POSIXlt') format  [ !! I have to do that outside the for-loop, otherwise I might receive an error ]
-  vec_dates_cycl <- as.vector(unlist(lapply(strsplit(all_cycles$Date_time, " "), function(x) {
-    iter_date <- strsplit(x[1], "-")[[1]]
-    iter_month <- switch_abb(iter_date[2])
-    as.character(glue::glue("{iter_date[3]}-{iter_month}-{iter_date[1]} {x[2]}"))
-  })))
-  all_cycles$Date_time <- as.POSIXlt(vec_dates_cycl)
 
   if (verbose) {
     cat("Total ")
@@ -1315,7 +1199,7 @@ vsi_nominal_orbits_wkt <- function(orbit_area,
 #' @param download_zip a boolean. If TRUE the .zip file will be first downloaded and then the .kml files will be returned, otherwise the 'gdalinfo' function will be used as input to the R 'system2()' function to read the .kml files without downloading the .zip file. The 'gdalinfo' command requires that the user has configured GDAL properly. Set the parameter 'download_zip' to TRUE if GDAL is not (properly) installed.
 #' @param verbose a boolean. If TRUE then information will be printed out in the console
 #'
-#' @return a list of 'sf' objects where each sublist will represent a different RGT cycle
+#' @return an 'sf' object with the points of the selected Reference Ground Tracks between 'date_from' and 'date_to' (both dates are included, in UTC), or an empty list if there are no such points. The 'Date_time' column is of type 'POSIXct' (UTC). The 'day_of_year' and 'cycle' columns are NA for the RGT cycle 1, because its files do not include them
 #'
 #' @details
 #'
@@ -1333,8 +1217,6 @@ vsi_nominal_orbits_wkt <- function(orbit_area,
 #' @importFrom sf st_layers st_read st_as_sf st_zm
 #' @importFrom data.table rbindlist data.table
 #' @importFrom utils flush.console
-#' @importFrom tools file_ext
-#' @importFrom lubridate yday
 #'
 #' @export
 #'
@@ -1438,7 +1320,8 @@ vsi_time_specific_orbits_wkt <- function(date_from,
   orbit_dates <- avail_rgts$orbit_dates
 
   seq_dates <- seq(from = as.Date(date_from), to = as.Date(date_to), by = "1 day")
-  inters_dates <- as.vector(unlist(lapply(orbit_dates, function(x) length(intersect(x = x, y = seq_dates)))))
+  seq_dates_files <- c(seq_dates[1] - 1, seq_dates) # a track that started the day before 'date_from' can have points after midnight
+  inters_dates <- as.vector(unlist(lapply(orbit_dates, function(x) length(intersect(x = x, y = seq_dates_files)))))
 
   res_lst <- list()
   idx_inters <- which(inters_dates > 0)
@@ -1471,6 +1354,11 @@ vsi_time_specific_orbits_wkt <- function(date_from,
       if (nrow(zip_dat) > 0) {
         greg_expr <- as.character(glue::glue("IS2_RGT_{RGTs}"))
         rows_inters <- as.vector(unlist(sapply(greg_expr, function(x) which(gregexpr(pattern = x, text = zip_dat$file) != -1))))
+
+        # keep the files that started on one of the dates (the first date of the file name, the files of cycle 1 have also the end date)
+        file_dates <- strsplit(sub("^.*?_(\\d{1,2}-[A-Za-z]{3}-\\d{4}).*$", "\\1", basename(zip_dat$file), perl = TRUE), "-")
+        file_dates <- as.Date(unlist(lapply(file_dates, function(x) if (length(x) == 3) paste(x[3], match(tolower(x[2]), tolower(month.abb)), x[1]) else NA_character_)), format = "%Y %m %d")
+        rows_inters <- rows_inters[is.na(file_dates[rows_inters]) | file_dates[rows_inters] %in% seq_dates_files]
         if (length(rows_inters)) {
           zip_dat_subs <- zip_dat[rows_inters, , drop = F]
           NROW <- nrow(zip_dat_subs)
@@ -1481,54 +1369,8 @@ vsi_time_specific_orbits_wkt <- function(date_from,
               utils::flush.console()
             }
 
-            lrs <- sf::st_layers(dsn = zip_dat_subs$file[idx_row])
-
-            NAMS <- lrs$name
-            if (length(NAMS) == 0) stop(glue::glue("The '{zip_dat_subs$file[idx_row]}' does not include any layers!"), call. = F)
-            LEN_nams <- length(NAMS)
-
-            dat_all <- lapply(1:LEN_nams, function(x) {
-              LAYER <- NAMS[x]
-              wkt_inp <- character(0)
-              if (!is.null(wkt_filter)) wkt_inp <- wkt_filter
-              lr_dat <- sf::st_read(dsn = zip_dat_subs$file[idx_row], wkt_filter = wkt_inp, layer = LAYER, quiet = TRUE)
-              # lr_dat = sf::st_read(dsn = zip_dat_subs$file[idx_row], layer = LAYER, quiet = TRUE)                           # keep this line for debugging in case the 'wkt_filter' does not work
-              lr_dat
-            })
-
-            n_rows <- as.vector(unlist(lapply(dat_all, nrow)))
-            idx_relev <- which(n_rows > 0)
-
-            if (length(idx_relev) > 0) {
-              dat_all <- dat_all[idx_relev]
-
-              # I expect each sublist to be of type "sfc_POINT" and normally observations which are not (and can be for instance "sfc_LINESTRING") won't have a description column either. Therefore use the next line for removal
-              descr_not_idx <- which(as.vector(unlist(lapply(dat_all, function(x) {
-                colnams <- colnames(x)
-                if ("description" %in% colnams) {
-                  verify_descr <- (is.na(x$description) | x$description == "")
-                } else if ("Description" %in% colnams) {
-                  verify_descr <- (is.na(x$Description) | x$Description == "") # In Macintosh (osx) the "description" column appears with an upper case "D" as "Description", see the following issue: https://github.com/mlampros/IceSat2R/issues/9#issuecomment-1152020607
-                } else {
-                  stop("The 'D(d)escription' column must exist in every sublist!", call. = F)
-                }
-                verify_descr
-              }))))
-
-              LEN_exc <- length(descr_not_idx)
-              if (LEN_exc > 0) {
-                if (verbose) message(glue::glue("{LEN_exc} output sublist did not have a valid 'description' and will be removed!"))
-                dat_all <- dat_all[-descr_not_idx]
-              }
-
-              dat_all <- data.table::rbindlist(dat_all)
-
-              if (nrow(dat_all) > 0) {
-                dat_all
-              } else {
-                NULL
-              }
-            }
+            dat_all <- read_orbit_kml(zip_dat_subs$file[idx_row], wkt_filter = wkt_filter, verbose = verbose)
+            if (nrow(dat_all) > 0) dat_all else NULL
           })
 
           nams_init <- basename(zip_dat_subs$file) # 'nams_init' will be modified if there are NULL sublists
@@ -1557,119 +1399,27 @@ vsi_time_specific_orbits_wkt <- function(date_from,
     res_lst <- lapply(1:LEN_lst, function(y) {
       x <- res_lst[[y]]
 
-      nams_lst <- names(x)
-      unq_ext <- unique(tools::file_ext(nams_lst))
-      if (length(unq_ext) > 1) stop("I expect either a '.kml' or '.kmz' file extension!", call. = F)
-
       if (verbose) cat(glue::glue("output of '{nams_out[y]}' will be re-formatted ..."), "\n")
 
       x <- data.table::rbindlist(x)
       x <- sf::st_as_sf(x, crs = 4326) # by default use 'EPSG:4326'
 
-      colnams_sf <- colnames(x)
-      flag_upper_descr <- FALSE
-
-      if ("description" %in% colnams_sf) {
-        descr_x <- x$description
-      } else if ("Description" %in% colnams_sf) {
-        descr_x <- x$Description
-        flag_upper_descr <- TRUE
-      } else {
-        stop("The 'D(d)escription' column must exist in the data!", call. = F)
-      }
-
-      descr_x_invalid <- (any(descr_x == "") | any(is.na(descr_x)))
-
-      if (descr_x_invalid) {
-        dat_tim <- gsub(glue::glue(".{unq_ext}"), "", nams_lst) # remove the file extension from the file names
-        dat_tim <- lapply(strsplit(dat_tim, "_"), function(k) {
-          iter_date <- k[length(k)]
-          iter_cycle <- k[length(k) - 1]
-          iter_cycle <- as.integer(gsub("[a-zA-Z]", "", iter_cycle))
-          list(date = iter_date, cycle = iter_cycle)
-        })
-        dat_tim <- data.table::rbindlist(dat_tim)
-        # yday = strptime(x = dat_tim$date, format = "%d-%b-%Y")                                                    # this command might not work for specific system locale
-        yday <- as.vector(unlist(lapply(strsplit(dat_tim$date, "-"), function(x) {
-          iter_month <- switch_abb(x[2])
-          as.character(glue::glue("{x[3]}-{iter_month}-{x[1]}"))
-        })))
-
-        dat_tim$date <- as.character(glue::glue("{dat_tim$date} 00:00:00")) # add time so that it matches the next "else" condition time-format
-
-        if (flag_upper_descr) {
-          x$Description <- NULL
-        } else {
-          x$description <- NULL
-        }
-
-        x$RGT <- as.integer(gsub("RGT ", "", x$Name))
-        x$Date_time <- dat_tim$date # add the date
-        x$day_of_year <- lubridate::yday(x = yday)
-        x$cycle <- dat_tim$cycle
-      } else {
-        if (verbose) cat("The 'description' column of the output data will be processed ...\n")
-
-        colnams_dtbl <- colnames(x)
-        if ("description" %in% colnams_dtbl) { # see previous exception regarding "D(d)escription" (here I assume that only "description" or "Description" cases exist)
-          x$description <- as.character(x$description)
-          descr_proc <- strsplit(x = x$description, split = "\n")
-        } else {
-          x$Description <- as.character(x$Description)
-          # ---- PREVIOUS CODE (commented out) ----
-          # descr_proc <- strsplit(x = x$Description, split = " ") # in case that I have a 'Description' column, split by empty space
-          # chk_row_items <- as.vector(unlist(lapply(descr_proc, function(x) (length(x) %% 2) == 0))) # check that I have an even number of columns (normally 8 but can be fewer too) then concatenate the columns by pairs of consecutive items
-          # if (!all(chk_row_items)) stop("It seems that after splitting the observations by empty space the number of columns (per row) are not an even number (vsi function)!", call. = F)
-          # descr_proc <- lapply(descr_proc, function(x) {
-          #   seq_item <- seq(from = 1, to = length(x), by = 2)
-          #   sapply(seq_item, function(y) paste(c(x[y], x[y + 1]), collapse = " "))
-          # })
-          # ---- END PREVIOUS CODE ----
-          # Same newline detection as the time_specific_orbits path.
-          non_empty_idx_x <- which(nchar(x$Description) > 0 & !is.na(x$Description))
-          uses_newlines_x <- length(non_empty_idx_x) > 0 &&
-            grepl("[\r\n]", x$Description[[non_empty_idx_x[[1]]]], perl = TRUE)
-          if (uses_newlines_x) {
-            descr_proc <- strsplit(x = x$Description, split = "[\r\n]+", perl = TRUE)
-          } else {
-            descr_proc <- strsplit(x = x$Description, split = " ") # in case that I have a 'Description' column, split by empty space
-            chk_row_items <- as.vector(unlist(lapply(descr_proc, function(x) (length(x) %% 2) == 0))) # check that I have an even number of columns (normally 8 but can be fewer too) then concatenate the columns by pairs of consecutive items
-            if (!all(chk_row_items)) stop("It seems that after splitting the observations by empty space the number of columns (per row) are not an even number (vsi function)!", call. = F)
-            descr_proc <- lapply(descr_proc, function(x) {
-              seq_item <- seq(from = 1, to = length(x), by = 2)
-              sapply(seq_item, function(y) paste(c(x[y], x[y + 1]), collapse = " "))
-            })
-          }
-        }
-
-        descr_proc <- data.table::as.data.table(do.call(rbind, descr_proc))
-        data.table::setnames(descr_proc, 1:ncol(descr_proc), c("RGT", "Date_time", "DOY", "cycle")[seq_len(ncol(descr_proc))])
-
-        if (flag_upper_descr) {
-          x$Description <- NULL
-        } else {
-          x$description <- NULL
-        }
-
-        x$RGT <- as.integer(gsub("RGT ", "", descr_proc[["RGT"]])) # keep the integer from the character string which corresponds to the 'RGT'
-        x$Date_time <- descr_proc[["Date_time"]]
-        x$day_of_year <- as.integer(gsub("DOY ", "", descr_proc[["DOY"]])) # keep the integer from the character string which corresponds to the 'DOY'
-        x$cycle <- as.integer(gsub("Cycle ", "", descr_proc[["cycle"]])) # keep the integer from the character string which corresponds to the 'cycle'
-      }
-
+      if (verbose) cat("The 'description' column of the output data will be processed ...\n")
+      x <- add_orbit_columns(x)
       x <- sf::st_zm(x = x, drop = T) # drop the Z dimension
       x
     })
 
     res_lst <- sf::st_as_sf(data.table::rbindlist(res_lst))
-    # res_lst$Date_time = strptime(x = res_lst$Date_time, format = "%d-%b-%Y %H:%M:%S")          # convert to Date-Time ('POSIXlt') format  [ !! I have to do that outside the for-loop, otherwise I might receive an error ]
 
-    vec_lst_cycl <- as.vector(unlist(lapply(strsplit(res_lst$Date_time, " "), function(x) {
-      iter_date <- strsplit(x[1], "-")[[1]]
-      iter_month <- switch_abb(iter_date[2])
-      as.character(glue::glue("{iter_date[3]}-{iter_month}-{iter_date[1]} {x[2]}"))
-    })))
-    res_lst$Date_time <- as.POSIXlt(vec_lst_cycl)
+    # a track can cross midnight, therefore the rows have to be restricted to the dates too
+    idx_dates <- which(as.Date(res_lst$Date_time, tz = "UTC") %in% seq_dates)
+    if (length(idx_dates) > 0) {
+      res_lst <- res_lst[idx_dates, ]
+    } else {
+      if (verbose) message(glue::glue("There are no points between '{date_from}' and '{date_to}' for the specified parameter setting. An empty list will be returned!"))
+      res_lst <- list()
+    }
   } else {
     if (verbose) message(glue::glue("The specified parameter setting returned an empty list for all {length(idx_inters)} processed cycles!"))
   }

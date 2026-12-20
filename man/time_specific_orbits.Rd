@@ -18,16 +18,16 @@ time_specific_orbits(
 
 \item{date_to}{either NULL or a character string specifying the end date in the format 'yyyy-MM-dd' (such as '2020-01-01'). If this parameter is NULL then the 'RGT_cycle' parameter must be specified}
 
-\item{RGT_cycle}{a character vector specifying the RGT (Reference Ground Track) cycle(s) (the specific revisit times of ICESAT-2). This parameter can be greater or equal to 1 with a maximum 'RGT-cycle' names as determined by the output of the 'available_RGTs(only_cycle_names = TRUE)' function. The computation time of a single 'RGT-cycle' might take approximately 15 minutes utilizing 8 threads (in parallel) and require approximately 2 GB of memory.}
+\item{RGT_cycle}{a character vector specifying the RGT (Reference Ground Track) cycle(s) (the specific revisit times of ICESAT-2). This parameter can be greater or equal to 1 with a maximum 'RGT-cycle' names as determined by the output of the 'available_RGTs(only_cycle_names = TRUE)' function. The processing of a single 'RGT-cycle' might take approximately 1 minute utilizing 4 threads (in parallel), in addition to the download of the .zip file (approximately 150 MB).}
 
 \item{download_method}{a character string specifying the download method. Corresponds to the 'method' parameter of the 'utils::download.file()' function. Can be one of 'internal', 'wininet' (Windows only), 'libcurl', 'wget', 'curl' or 'auto'}
 
-\item{threads}{an integer that specifies the number of threads to use in parallel when processing the data}
+\item{threads}{an integer that specifies the number of threads to use in parallel when processing the data (each thread processes different files)}
 
 \item{verbose}{a boolean. If TRUE then information will be printed out in the console}
 }
 \value{
-an 'sf' object that will include one or more Reference Ground Tracks  (see the 'RGT' column of the output object)
+an 'sf' object that will include one or more Reference Ground Tracks  (see the 'RGT' column of the output object). The 'Date_time' column is of type 'POSIXct' (UTC). The 'day_of_year' and 'cycle' columns are NA for the RGT cycle 1, because its files do not include them
 }
 \description{
 This function shows the reference ground track time and locations for specific date ranges. "Updated KML files have been posted to the 'tech-specs'

@@ -9,8 +9,8 @@ maxx = 145
 maxy = -1.641235
 
 date = "2021-02-11"
-date_start = '2020-01-01'
-date_end = '2020-01-01'
+date_start = '2019-12-28'                 # the date of the RGTs 24 and 32 in cycle 6
+date_end = '2019-12-28'
 trackId = 756
 beamName = 'gt1l'
 product = 'atl08'

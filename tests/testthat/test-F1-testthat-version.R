@@ -2,7 +2,9 @@
 # DESCRIPTION must therefore exclude, these tests stop with an error.
 
 testthat::test_that("DESCRIPTION asks for a testthat version that has local_mocked_bindings()", {
-  suggests <- trimws(strsplit(utils::packageDescription("IceSat2R", fields = "Suggests"), ",")[[1]])
+  suggests <- utils::packageDescription("IceSat2R", fields = "Suggests")
+  # 'R CMD build' can break the line inside an entry: "testthat (>=\n3.1.7)"
+  suggests <- trimws(strsplit(gsub("[[:space:]]+", " ", suggests), ",")[[1]])
   entry <- grep("^testthat\\b", suggests, value = TRUE)
   testthat::expect_length(entry, 1)
   testthat::expect_match(entry, ">= *[0-9.]+")

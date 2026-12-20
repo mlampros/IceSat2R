@@ -276,11 +276,13 @@ select_aoi_global_grid <- R6::R6Class("select_aoi_global_grid",
                                              })
                                            })
 
-                                           shiny::observeEvent(input$undefined_draw_deleted_features, {                       # 'delete' all existing features (and return or re-draw)
+                                           shiny::observeEvent(input$undefined_draw_deleted_features, {                       # 'delete' existing feature(s): the event includes only the deleted ones
 
-                                             if (shiny::isTruthy(input$undefined_draw_deleted_features)) {
-                                               draw_obj <<- list()
-                                             }
+                                             deleted_ids <- unlist(lapply(input$undefined_draw_deleted_features$features, function(x) {
+                                               x$properties$`_leaflet_id`
+                                             }))
+
+                                             draw_obj <<- Filter(function(x) !isTRUE(x$properties$`_leaflet_id` %in% deleted_ids), draw_obj)
                                            })
 
                                            shiny::observeEvent(input$done, {

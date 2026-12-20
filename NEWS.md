@@ -19,6 +19,7 @@
 * I fixed the `select_aoi_global_grid` R6 class (the results can change):
     * The *selected_areas_global_grid()* method returns each grid cell once. Previously a cell was repeated if it intersected more than one country of the selected area or more than one drawn polygon, and the printed number of cells and total area included the repeated cells.
     * If the *area_of_interest* parameter is not a valid country or continent, the *draw_edit_aoi()* method opens the default map, as its message says. Previously it gave the error "object 'dat_bbx' not found".
+    * Deleting a drawn polygon on the map of the *draw_edit_aoi()* method removes only this polygon. Previously all drawn polygons were removed from the result, although the other ones were still visible on the map.
 
 ## IceSat2R 1.1.1
 

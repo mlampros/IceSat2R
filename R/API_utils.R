@@ -64,7 +64,11 @@ download_file = function(url,
 #' @param file_path_zip either NULL or a character string specifying a valid path to the output .zip file. This parameter will normally be a valid path if the 'outputFormat' parameter is set to 'zip'. If it's NULL and the 'outputFormat' parameter is 'zip' then the downloaded '.zip' file will be converted and returned as a data.table object
 #' @param verbose a boolean. If TRUE then information will be printed out in the console
 #'
-#' @return if the 'file_path_zip' parameter is NULL it returns either a data.table (if outputFormat is 'csv') or a nested list (if outputFormat is 'json') else the file path where the .zip file is saved. In case that the 'outputFormat' is set to 'zip' and the 'file_path_zip' parameter to NULL then a data.table will be returned.
+#' @return if the 'file_path_zip' parameter is NULL it returns either a data.table (if outputFormat is 'csv') or a nested list (if outputFormat is 'json') else the file path where the .zip file is saved. In case that the 'outputFormat' is set to 'zip' and the 'file_path_zip' parameter to NULL then a data.table will be returned. If the request fails it returns NULL and a message gives the reason (an existing file in 'file_path_zip' is not modified).
+#'
+#' @details
+#'
+#' Each query is sent once. The 'download_method' parameter applies only to the 'zip' output format.
 #'
 #' @importFrom glue glue
 #' @importFrom data.table fread
@@ -82,72 +86,83 @@ get_URL_data = function(URL,
 
   if (verbose) t_start = proc.time()
 
-  # Error code mapping for informative messages (per CRAN graceful-failure policy)
-  openaltimetry_error_codes = list(
-    '400' = 'Bad request',
-    '401' = 'Unauthorized',
-    '404' = 'Not found',
-    '500' = 'Internal error'
-  )
-
-  # Wrap the HTTP request in tryCatch to handle network/DNS/timeout errors gracefully
-  query_response = tryCatch(
-    httr::GET(url = URL),
-    error = function(e) {
-      message(glue::glue("The OpenAltimetry API request failed: {conditionMessage(e)} (URL: {URL})"))
-      return(NULL)
-    }
-  )
-
-  # If a network error occurred, return NULL (no error thrown)
-  if (is.null(query_response)) {
-    return(NULL)
-  }
-
-  # Check HTTP status using httr::http_error() - fail gracefully per CRAN policy
-  if (httr::http_error(query_response)) {
-    status_code <- query_response$status_code
-    url_error_code <- openaltimetry_error_codes[[as.character(status_code)]]
-    if (is.null(url_error_code)) {
-      msg <- glue::glue("The OpenAltimetry API request failed: HTTP {status_code} (URL: {URL})")
-    } else {
-      msg <- glue::glue("The OpenAltimetry API request failed: HTTP {status_code} - {url_error_code} (URL: {URL})")
-    }
-    message(msg)
-    return(NULL)
-  }
+  if (!outputFormat %in% c('csv', 'json', 'zip')) stop("Available output formats are 'csv', 'json' or 'zip'!", call. = F)
 
   obj_out_flag = TRUE
 
-  if (outputFormat == 'csv') {
-    data_out = data.table::fread(URL, stringsAsFactors = F, header = T, verbose = F, showProgress = verbose)
-  }
-  else if (outputFormat == 'json') {
-    data_out = httr::content(x = query_response, as = "parsed")
-  }
-  else if (outputFormat == 'zip') {
+  if (outputFormat == 'zip') {
     if (is.null(file_path_zip)) {
       message("The 'file_path_zip' parameter is NULL therefore the downloaded .zip file will be converted to a data.table object!")
-      file_path_zip = tempfile(fileext = '.zip')
     }
     else {
       obj_out_flag = FALSE
       ext_zip = tools::file_ext(file_path_zip)
       if (ext_zip != 'zip') stop("The extension of the 'file_path_zip' parameter must be '.zip'!", call. = F)
     }
+  }
 
-    downl_u = download_file(url = URL,
-                            destfile = file_path_zip,
-                            download_method = download_method,
-                            verbose = verbose)
-    
+  # The response is saved in a temporary file, for 'file_path_zip' in the same folder so that it can be renamed
+  tmp_file = tempfile(tmpdir = if (obj_out_flag) tempdir() else dirname(file_path_zip), fileext = glue::glue('.{outputFormat}'))
+  on.exit(unlink(tmp_file), add = TRUE)
+
+  if (outputFormat == 'zip') {
+
+    failure = download_zip_file(URL = URL, destfile = tmp_file, download_method = download_method, verbose = verbose)
+    if (!is.null(failure)) {
+      message(glue::glue("The OpenAltimetry API request failed: {failure} (URL: {URL})"))
+      return(NULL)
+    }
+
     if (obj_out_flag) {
-      data_out = data.table::fread(cmd = glue::glue('unzip -p {file_path_zip} *.csv'), stringsAsFactors = F, header = T, verbose = F, showProgress = verbose)
-      if (file.exists(file_path_zip)) file.remove(file_path_zip)
+      data_out = data.table::fread(cmd = glue::glue('unzip -p {tmp_file} *.csv'), stringsAsFactors = F, header = T, verbose = F, showProgress = verbose)
+    }
+    else {
+      file.rename(tmp_file, file_path_zip)
     }
   }
   else {
-    stop("Available output formats are 'csv', 'json' or 'zip'!", call. = F)
+
+    # Error code mapping for informative messages (per CRAN graceful-failure policy)
+    openaltimetry_error_codes = list(
+      '400' = 'Bad request',
+      '401' = 'Unauthorized',
+      '404' = 'Not found',
+      '500' = 'Internal error'
+    )
+
+    # Wrap the HTTP request in tryCatch to handle network/DNS/timeout errors gracefully
+    query_response = tryCatch(
+      httr::GET(url = URL, httr::write_disk(tmp_file)),
+      error = function(e) {
+        message(glue::glue("The OpenAltimetry API request failed: {conditionMessage(e)} (URL: {URL})"))
+        return(NULL)
+      }
+    )
+
+    # If a network error occurred, return NULL (no error thrown)
+    if (is.null(query_response)) {
+      return(NULL)
+    }
+
+    # Check HTTP status using httr::http_error() - fail gracefully per CRAN policy
+    if (httr::http_error(query_response)) {
+      status_code <- query_response$status_code
+      url_error_code <- openaltimetry_error_codes[[as.character(status_code)]]
+      if (is.null(url_error_code)) {
+        msg <- glue::glue("The OpenAltimetry API request failed: HTTP {status_code} (URL: {URL})")
+      } else {
+        msg <- glue::glue("The OpenAltimetry API request failed: HTTP {status_code} - {url_error_code} (URL: {URL})")
+      }
+      message(msg)
+      return(NULL)
+    }
+
+    if (outputFormat == 'csv') {
+      data_out = data.table::fread(file = tmp_file, stringsAsFactors = F, header = T, verbose = F, showProgress = verbose)
+    }
+    else {
+      data_out = httr::content(x = query_response, as = "parsed")
+    }
   }
 
   if (verbose) {
@@ -161,6 +176,45 @@ get_URL_data = function(URL,
   else {
     return(file_path_zip)
   }
+}
+
+
+#' Download a .zip file and verify that it is complete
+#'
+#' @param URL a character string specifying the API command
+#' @param destfile a character string specifying a valid path where the .zip file will be saved
+#' @param download_method a character string specifying the download method to use
+#' @param verbose a boolean. If TRUE then information will be printed out in the console
+#'
+#' @return NULL if 'destfile' is a .zip archive, otherwise a character string with the reason of the failure
+#'
+#' @importFrom utils unzip
+#'
+#' @keywords internal
+
+download_zip_file = function(URL, destfile, download_method, verbose = FALSE) {
+
+  reason = NULL
+
+  # a warning of the download gives the HTTP status, or that the download method had an error
+  tryCatch(
+    withCallingHandlers(
+      download_file(url = URL, destfile = destfile, download_method = download_method, verbose = verbose),
+      warning = function(w) {
+        reason <<- conditionMessage(w)
+        invokeRestart("muffleWarning")
+      }
+    ),
+    error = function(e) if (is.null(reason)) reason <<- conditionMessage(e)
+  )
+
+  # not every method reports an error page or an incomplete file, whereas the list of files of a .zip archive is at its end
+  if (is.null(reason)) {
+    is_zip = tryCatch(nrow(utils::unzip(destfile, list = TRUE)) > 0, warning = function(w) FALSE, error = function(e) FALSE)
+    if (!is_zip) reason = "the response is not a .zip archive"
+  }
+
+  return(reason)
 }
 
 

@@ -20,6 +20,10 @@
     * The *selected_areas_global_grid()* method returns each grid cell once. Previously a cell was repeated if it intersected more than one country of the selected area or more than one drawn polygon, and the printed number of cells and total area included the repeated cells.
     * If the *area_of_interest* parameter is not a valid country or continent, the *draw_edit_aoi()* method opens the default map, as its message says. Previously it gave the error "object 'dat_bbx' not found".
     * Deleting a drawn polygon on the map of the *draw_edit_aoi()* method removes only this polygon. Previously all drawn polygons were removed from the result, although the other ones were still visible on the map.
+* I modified the `get_atlas_data()`, `get_level3a_data()` and `getTracks()` functions (the results do not change):
+    * Each query is sent once. Previously the *csv* and *zip* output formats sent the same query twice, therefore the data was downloaded twice.
+    * If the download of a *zip* file fails, the functions return NULL and a message gives the reason. Previously an error page could be saved as the .zip file. An existing file in *file_path_zip* is replaced only after a complete download.
+    * An invalid extension of the *file_path_zip* parameter gives an error before the query is sent.
 
 ## IceSat2R 1.1.1
 

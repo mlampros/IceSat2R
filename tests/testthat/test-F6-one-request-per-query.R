@@ -212,3 +212,48 @@ testthat::test_that("invalid parameters are an error before any request", {
   testthat::expect_error(get_URL_data(paste0(server$url, "csv"), outputFormat = "INVALID"), "Available output formats", fixed = TRUE)
   testthat::expect_identical(server$requests(), character(0))
 })
+
+
+# The method 'wininet' exists only on Windows: the 'libcurl' method with the deprecation warning of R >= 4.2.0 replaces it
+ORIGINAL_DOWNLOAD_FILE <- download_file
+mock_wininet <- function(text = "the 'wininet' method is deprecated for http:// and https:// URLs", env = parent.frame()) {
+  testthat::local_mocked_bindings(download_file = function(url, destfile, download_method, verbose = FALSE) {
+    stopifnot(download_method == "wininet")
+    warning(text, call. = FALSE)
+    ORIGINAL_DOWNLOAD_FILE(url = url, destfile = destfile, download_method = "libcurl", verbose = verbose)
+  }, .package = "IceSat2R", .env = env)
+}
+
+
+testthat::test_that("the deprecation warning of the method 'wininet' is passed on and is not a failure", {
+  server <- start_server()
+  for (text in c("the 'wininet' method is deprecated for http:// and https:// URLs", "Die 'wininet' Methode ist veraltet")) {
+    mock_wininet(text)
+    pth <- withr::local_tempfile(fileext = ".zip")
+    testthat::expect_warning(res <- get_URL_data(paste0(server$url, "zip"), "zip", file_path_zip = pth, download_method = "wininet"), text, fixed = TRUE)
+    testthat::expect_identical(res, pth)
+    testthat::expect_identical(unname(tools::md5sum(pth)), unname(tools::md5sum(server$file("zip"))))
+  }
+  testthat::expect_identical(server$requests(), c("/zip", "/zip"))
+
+  testthat::skip_if(Sys.which("unzip") == "", "the 'unzip' program is not available")
+  res <- query(paste0(server$url, "zip"), "zip", download_method = "wininet")$out
+  testthat::expect_equal(as.data.frame(res), utils::read.csv(server$file("csv"), strip.white = TRUE))
+})
+
+
+testthat::test_that("a failed request with the method 'wininet' gives NULL and the reason of the failure", {
+  server <- start_server()
+  mock_wininet()
+  # 'unzip' can list the files of an archive without its last byte, only the warning of the download shows that it is incomplete
+  reasons <- c("zip?status=404" = "404", "zip?cut=1" = "request failed", "page" = "not a .zip archive", "empty" = "request failed")
+  for (x in names(reasons)) {
+    pth <- withr::local_tempfile(fileext = ".zip")
+    writeLines("earlier download", pth)
+    res <- query(paste0(server$url, x), "zip", file_path_zip = pth, download_method = "wininet")
+    testthat::expect_null(res$out, info = x)
+    testthat::expect_match(res$messages, reasons[[x]], fixed = TRUE, info = x)
+    testthat::expect_no_match(res$messages, "wininet", fixed = TRUE, info = x)
+    testthat::expect_identical(readLines(pth), "earlier download", info = x)
+  }
+})

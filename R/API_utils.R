@@ -196,11 +196,13 @@ download_zip_file = function(URL, destfile, download_method, verbose = FALSE) {
 
   reason = NULL
 
-  # a warning of the download gives the HTTP status, or that the download method had an error
+  # a warning of the download gives the HTTP status, that the file is incomplete, or that the download method had an error,
+  # except for the deprecation warning of the method 'wininet' (R >= 4.2.0), which is passed on to the user
   tryCatch(
     withCallingHandlers(
       download_file(url = URL, destfile = destfile, download_method = download_method, verbose = verbose),
       warning = function(w) {
+        if (download_method == 'wininet' && grepl('wininet', conditionMessage(w), fixed = TRUE)) return()
         reason <<- conditionMessage(w)
         invokeRestart("muffleWarning")
       }

@@ -16,6 +16,9 @@
     * The time specific orbits gave an error, because recent GDAL versions print only the first 100 files of a .zip file. The complete list of files is now read from the end of the .zip file with HTTP range requests, without downloading the .zip file.
     * The *gdalinfo* command of the operating system is not required any more and its warning is not shown.
     * If the list can not be read (for example if the server does not support range requests), the error message gives the reason and suggests *download_zip = TRUE*.
+* I fixed the `select_aoi_global_grid` R6 class (the results can change):
+    * The *selected_areas_global_grid()* method returns each grid cell once. Previously a cell was repeated if it intersected more than one country of the selected area or more than one drawn polygon, and the printed number of cells and total area included the repeated cells.
+    * If the *area_of_interest* parameter is not a valid country or continent, the *draw_edit_aoi()* method opens the default map, as its message says. Previously it gave the error "object 'dat_bbx' not found".
 
 ## IceSat2R 1.1.1
 

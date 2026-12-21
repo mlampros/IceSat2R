@@ -275,7 +275,7 @@ The ATLAS beam pattern on the ground changes depending on the orientation of the
 
 <br>
 
-Using a table to map the **strong** and **weak** beams (Reference: [sliderule-python documentation](https://docs.slideruleearth.io/background/ICESat-2.html)
+Using a table to map the **strong** and **weak** beams (Reference: `https://docs.slideruleearth.io/background/icesat-2`)
 
 <br>
 

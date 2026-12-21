@@ -1,5 +1,5 @@
 
-## IceSat2R 1.1.2
+## IceSat2R 1.1.1
 
 * I fixed the `time_specific_orbits()` and `vsi_time_specific_orbits_wkt()` functions (the results can change):
     * A point exactly at midnight, which has no time in the .kml files, removed the time of day from all rows of the *Date_time* column. It is now read as "00:00:00" and the other rows keep their time.
@@ -27,9 +27,6 @@
     * If the download of a *zip* file fails, the functions return NULL and a message gives the reason. Previously an error page could be saved as the .zip file. An existing file in *file_path_zip* is replaced only after a complete download.
     * An invalid extension of the *file_path_zip* parameter gives an error before the query is sent.
 * If the technical specs website can not be read, the `available_nominal_orbits()` and `available_RGTs()` functions, and the functions that use them such as `revisit_time_RGTs()`, always give a message with the reason and the last date of the orbits table of the package, which is used instead. Previously the message was shown only with *verbose = TRUE* (the results do not change).
-
-## IceSat2R 1.1.1
-
 * I replaced the Binder (Rstudio) cloud instance with a Shinylive application that runs in the web browser (webR, WebAssembly) and is deployed to GitHub Pages ( https://mlampros.github.io/IceSat2R/app/ ). The application (*shinylive/app.R*) allows the user to draw an area of interest, select the 1- or 5-degree grid cells, view the Reference Ground Tracks (RGTs, Cycle 14) that cross each grid cell and copy the R code to download the data. The application does not load the IceSat2R namespace (the WebAssembly binary of the imported *lwgeom* package can not be loaded in webR), it uses only the leaflet draw toolbar files and the *RGT_cycle_14* data of the package. The new *.github/workflows/deploy-shinylive.yml* GitHub Action copies these files next to the application, exports it with *shinylive::export()* and pushes it to the *app* folder of the *gh-pages* branch, so that it co-exists with the pkgdown website. I also added a link to the application in the navigation bar of the pkgdown website.
 * I removed the Binder related files ( *binder/Dockerfile*, *Dockerfile_binder* and the repo2docker *Dockerfile* ) and I kept a single *Dockerfile* (previously *Dockerfile_pkg*) for the *mlampros/icesat2r:rstudiodev* docker image. The *.github/workflows/docker_image.yml* GitHub Action now consists of a single job, passes the build date correctly to the *BUILD_DATE* argument (so that the latest version of IceSat2R is always installed) and pushes the image only on 'push' events (pull requests just build it).
 * I updated the README.md file (Shinylive badge and section instead of Binder).

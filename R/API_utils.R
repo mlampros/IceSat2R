@@ -47,8 +47,9 @@ download_file = function(url,
     
     utils::download.file(url = url,
                          destfile = destfile,
-                         method = download_method, 
-                         quiet = !verbose)
+                         method = download_method,
+                         quiet = !verbose,
+                         mode = "wb")             # binary: on Windows the text mode changes the line endings and damages .zip files
   })
   
   return(destfile)

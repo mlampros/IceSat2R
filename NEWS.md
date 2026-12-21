@@ -1,4 +1,9 @@
 
+## IceSat2R 1.1.2
+
+* I fixed the download of *zip* files on Windows with the *download_method* 'libcurl', 'wininet' or 'auto' in `get_atlas_data()`, `get_level3a_data()`, `getTracks()` and `download_file()`. The files were saved in text mode, which changed the line endings and damaged the .zip archive, so the functions returned NULL. The files are now saved in binary mode. The default method 'curl' was not affected.
+
+
 ## IceSat2R 1.1.1
 
 * I fixed the `time_specific_orbits()` and `vsi_time_specific_orbits_wkt()` functions (the results can change):

@@ -31,8 +31,13 @@ verify_RGTs(nsidc_rgts, bbx_aoi, verbose = FALSE, ...)
 
 ## Value
 
-a 'data.table' object where it is possible that the number of the
-OpenAltimetry RGTs is higher compared to the NSIDC RGTs
+a 'data.table' object with the columns 'Date_time', 'RGT_OpenAlt' and
+'RGT_NSIDC' where it is possible that the number of the OpenAltimetry
+RGTs is higher compared to the NSIDC RGTs. Each input row gives one row
+per OpenAltimetry RGT of its date (in the order of the input), or a
+single row with NA in the 'RGT_OpenAlt' column if there is no
+OpenAltimetry RGT for this date or if the request failed (a warning
+gives the dates of the failed requests)
 
 ## Examples
 

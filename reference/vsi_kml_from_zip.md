@@ -23,10 +23,11 @@ vsi_kml_from_zip(
 - download_zip:
 
   a boolean. If TRUE the .zip file will be first downloaded and then the
-  .kml files will be returned, otherwise the 'gdalinfo' function will be
-  used as input to the R 'system2()' function to read the .kml files
-  without downloading the .zip file. The 'gdalinfo' command requires
-  that the user has configured GDAL properly.
+  .kml files will be returned, otherwise only the list of files at the
+  end of the .zip file will be read using HTTP range requests, without
+  downloading the .zip file. If the server does not support range
+  requests then the function gives an error and this parameter has to be
+  set to TRUE.
 
 - download_method:
 

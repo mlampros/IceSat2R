@@ -82,7 +82,7 @@
 
 
 <dt id="arg-download-zip">download_zip<a class="anchor" aria-label="anchor" href="#arg-download-zip"></a></dt>
-<dd><p>a boolean. If TRUE the .zip file will be first downloaded and then the .kml files will be returned, otherwise the 'gdalinfo' function will be used as input to the R 'system2()' function to read the .kml files without downloading the .zip file. The 'gdalinfo' command requires that the user has configured GDAL properly. Set the parameter 'download_zip' to TRUE if GDAL is not (properly) installed.</p></dd>
+<dd><p>a boolean. If TRUE the .zip file will be first downloaded and then the .kml files will be returned, otherwise only the list of files at the end of the .zip file will be read using HTTP range requests, without downloading the .zip file. If the server does not support range requests then the function gives an error and this parameter has to be set to TRUE.</p></dd>
 
 
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>

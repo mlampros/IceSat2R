@@ -439,7 +439,7 @@ colnames(ver_trc_summer) <- c("date_summer", "RGT_OpenAlt", "RGT_NSIDC")
 # merge by RGT
 # .............
 
-rgts_ws <- merge(ver_trc_winter[, 1:2], ver_trc_summer[, 1:2], by = "RGT_OpenAlt")
+rgts_ws <- merge(unique(ver_trc_winter[, 1:2]), unique(ver_trc_summer[, 1:2]), by = "RGT_OpenAlt")
 colnames(rgts_ws) <- c("RGT", "date_winter", "date_summer")
 rgts_ws
 

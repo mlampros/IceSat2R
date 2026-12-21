@@ -50,4 +50,11 @@ if the 'file_path_zip' parameter is NULL it returns either a data.table
 (if outputFormat is 'csv') or a nested list (if outputFormat is 'json')
 else the file path where the .zip file is saved. In case that the
 'outputFormat' is set to 'zip' and the 'file_path_zip' parameter to NULL
-then a data.table will be returned.
+then a data.table will be returned. If the request fails it returns NULL
+and a message gives the reason (an existing file in 'file_path_zip' is
+not modified).
+
+## Details
+
+Each query is sent once. The 'download_method' parameter applies only to
+the 'zip' output format.

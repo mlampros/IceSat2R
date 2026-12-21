@@ -24,7 +24,9 @@ available_RGTs(
 
 - technical_specs_url:
 
-  a character string specifying the technical specs website
+  a character string specifying the technical specs website. If it can
+  not be read, the orbits table of the package is used and a message
+  gives the reason and the last date of this table
 
 - verbose:
 

@@ -45,11 +45,11 @@ vsi_time_specific_orbits_wkt(
 - download_zip:
 
   a boolean. If TRUE the .zip file will be first downloaded and then the
-  .kml files will be returned, otherwise the 'gdalinfo' function will be
-  used as input to the R 'system2()' function to read the .kml files
-  without downloading the .zip file. The 'gdalinfo' command requires
-  that the user has configured GDAL properly. Set the parameter
-  'download_zip' to TRUE if GDAL is not (properly) installed.
+  .kml files will be returned, otherwise only the list of files at the
+  end of the .zip file will be read using HTTP range requests, without
+  downloading the .zip file. If the server does not support range
+  requests then the function gives an error and this parameter has to be
+  set to TRUE.
 
 - verbose:
 
@@ -57,8 +57,11 @@ vsi_time_specific_orbits_wkt(
 
 ## Value
 
-a list of 'sf' objects where each sublist will represent a different RGT
-cycle
+an 'sf' object with the points of the selected Reference Ground Tracks
+between 'date_from' and 'date_to' (both dates are included, in UTC), or
+an empty list if there are no such points. The 'Date_time' column is of
+type 'POSIXct' (UTC). The 'day_of_year' and 'cycle' columns are NA for
+the RGT cycle 1, because its files do not include them
 
 ## Details
 
@@ -67,9 +70,9 @@ object) for a specified 'wkt_filter' parameter, then use a bigger Well
 Known Text (WKT) area. This is required because the 'time specific
 orbits' (points) are quite sparse.
 
-Moreover, set the parameter 'download_zip' to TRUE if the 'gdalinfo'
-function returns internally an empty character string. In that case also
-a warning will be shown in the R session.
+Moreover, set the parameter 'download_zip' to TRUE if the server does
+not support HTTP range requests (in that case the function gives an
+error).
 
 ## References
 

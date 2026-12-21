@@ -171,7 +171,8 @@ n-degree grid cells
 #### Returns
 
 either an 'sfc' object (if the initial 'area_of_interest' parameter is
-NULL) or an 'sf' object consisting of the n-degree grid cells
+NULL or not a valid country or continent) or an 'sf' object consisting
+of the n-degree grid cells (each cell once)
 
 ------------------------------------------------------------------------
 

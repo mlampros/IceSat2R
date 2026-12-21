@@ -316,8 +316,9 @@ dtbl_rgts = verify_RGTs(nsidc_rgts = rgt_subs,
 # to gather the up to 5-degree data
 #..................................
 
-dates_iters = unique(dtbl_rgts$Date_time)
-RGTs_iters = unique(dtbl_rgts$RGT_NSIDC)
+dates_rgts = unique(dtbl_rgts[, c('Date_time', 'RGT_NSIDC')])
+dates_iters = dates_rgts$Date_time
+RGTs_iters = dates_rgts$RGT_NSIDC
 prods_5_degrs = c('atl06', 'atl07', 'atl08', 'atl10', 'atl12', 'atl13')
 
 dat_out = logs_out = list()
@@ -436,8 +437,9 @@ comp_cas = complete.cases(dtbl_rgts)
 dtbl_rgts = dtbl_rgts[comp_cas, , drop = F]
 
 
-dates_iters = unique(dtbl_rgts$Date_time)
-RGTs_iters = unique(dtbl_rgts$RGT_NSIDC)
+dates_rgts = unique(dtbl_rgts[, c('Date_time', 'RGT_NSIDC')])
+dates_iters = dates_rgts$Date_time
+RGTs_iters = dates_rgts$RGT_NSIDC
 prods_1_degrs = c('atl03')
 
 #...........................

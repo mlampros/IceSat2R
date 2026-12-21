@@ -62,7 +62,7 @@
 
 
 <dt id="arg-technical-specs-url">technical_specs_url<a class="anchor" aria-label="anchor" href="#arg-technical-specs-url"></a></dt>
-<dd><p>a character string specifying the technical specs website</p></dd>
+<dd><p>a character string specifying the technical specs website. If it can not be read, the orbits table of the package is used and a message gives the reason and the last date of this table</p></dd>
 
 
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>
@@ -90,14 +90,7 @@
 <span class="r-in"><span><span class="va">nomin_orb</span> <span class="op">&lt;-</span> <span class="fu">available_nominal_orbits</span><span class="op">(</span>verbose <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> The available Icesat-2 orbits will be red from 'https://icesat-2.gsfc.nasa.gov/science/specs' ... </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Access the data of the technical specs website ...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Extract the .zip files and the corresponding titles ...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Keep the relevant data from the url's and titles ...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Process the nominal and time specific orbits separately ...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Adjust the Dates of the time specific orbits ...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Create the nominal orbits data.table ...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Create the time specific orbits data.table ...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Return a single data.table ...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Elapsed time: 0 hours and 0 minutes and 0 seconds. </span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> The orbits could not be read from 'https://icesat-2.gsfc.nasa.gov/science/specs' (cannot open the connection). The orbits table of the IceSat2R package is used, which ends on 2027-06-12 and might be outdated!</span>
 <span class="r-in"><span><span class="va">nomin_orb</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $antarctic</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "https://icesat-2.gsfc.nasa.gov//sites/default/files/page_files/antarcticaallorbits.zip"</span>
@@ -122,14 +115,7 @@
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> The available Icesat-2 orbits will be red from 'https://icesat-2.gsfc.nasa.gov/science/specs' ... </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Access the data of the technical specs website ...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Extract the .zip files and the corresponding titles ...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Keep the relevant data from the url's and titles ...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Process the nominal and time specific orbits separately ...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Adjust the Dates of the time specific orbits ...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Create the nominal orbits data.table ...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Create the time specific orbits data.table ...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Return a single data.table ...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Elapsed time: 0 hours and 0 minutes and 0 seconds. </span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> The orbits could not be read from 'https://icesat-2.gsfc.nasa.gov/science/specs' (cannot open the connection). The orbits table of the IceSat2R package is used, which ends on 2027-06-12 and might be outdated!</span>
 <span class="r-in"><span><span class="va">nomin_orb</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $arctic</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "https://icesat-2.gsfc.nasa.gov//sites/default/files/page_files/arcticallorbits.zip"</span>

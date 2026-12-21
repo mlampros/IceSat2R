@@ -153,8 +153,6 @@ orb_cyc_multi = IceSat2R::vsi_time_specific_orbits_wkt(date_from = date_start,
 # -------------------------------------------------
 # RGTs of cycle 'RGT_cycle_6' will be processed ... 
 # -------------------------------------------------
-# The 'sf' gdalinfo returned an empty character string! Attempt to read the url using 
-#      the OS configured 'gdalinfo' function ...
 # The internal type of the .zip file is 'kml' 
 # The 'https://icesat-2.gsfc.nasa.gov/sites/default/files/page_files/IS2_RGTs_cycle6_...' 
 #      'zip'  file includes  1387  'kml' files. 
@@ -169,13 +167,10 @@ orb_cyc_multi = IceSat2R::vsi_time_specific_orbits_wkt(date_from = date_start,
 # -------------------------------------------------
 # RGTs of cycle 'RGT_cycle_10' will be processed ... 
 # -------------------------------------------------
-# The 'sf' gdalinfo returned an empty character string! Attempt to read the url using th ...
-#       'gdalinfo' function ...
 # The internal type of the .zip file is 'kml' 
 # The 'https://icesat-2.gsfc.nasa.gov/sites/default/files/page_files/IS2_RGTs_cycle10_date ... 
 #       'zip'  file includes  1387  'kml' files. 
-# Elapsed time: 0 hours and 0 minutes and 6 seconds. 
-# 6 out of 10 sublists were empty and will be removed!
+# Elapsed time: 0 hours and 0 minutes and 6 seconds.
 # In total 5 RGT cycles will be included in the output 'sf' object (RGT_cycle_6, RGT_cycle_7,
 #      RGT_cycle_8, RGT_cycle_9, RGT_cycle_10)! 
 # output of 'RGT_cycle_6' will be re-formatted ... 
@@ -193,7 +188,7 @@ orb_cyc_multi = IceSat2R::vsi_time_specific_orbits_wkt(date_from = date_start,
 
   
 
-The query returns 18 different Date-Time matches for our defined 1-year
+The query returns 15 different Date-Time matches for our defined 1-year
 time period,
 
   
@@ -202,10 +197,10 @@ time period,
 
 orb_cyc_multi
 
-# Simple feature collection with 18 features and 14 fields
+# Simple feature collection with 15 features and 15 fields
 # Geometry type: POINT
 # Dimension:     XY
-# Bounding box:  xmin: 86.45225 ymin: 27.09347 xmax: 87.22874 ymax: 27.11331
+# Bounding box:  xmin: 86.45225 ymin: 27.08729 xmax: 87.26075 ymax: 27.11331
 # CRS:           EPSG:4326
 # First 10 features:
 #    .... drawOrder icon  RGT           Date_time day_of_year cycle                  geometry
@@ -224,7 +219,9 @@ orb_cyc_multi
   
 
 We’ll use the *mapview* R package to visualize our AOI bounding box with
-the intersected time-specific RGTs,
+the intersected time-specific RGTs (the image was created with a
+previous version of the package, therefore it also includes 3 points
+after the end date),
 
   
 
@@ -284,9 +281,6 @@ dtbl_rgts
 # 13: 2020-11-02         599       599
 # 14: 2020-12-01        1041      1041
 # 15: 2020-12-30          96        96
-# 16: 2021-01-28         538       538
-# 17: 2021-02-01         599       599
-# 18: 2021-03-02        1041      1041
 ```
 
   

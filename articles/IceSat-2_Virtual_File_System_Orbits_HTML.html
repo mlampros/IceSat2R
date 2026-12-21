@@ -197,8 +197,6 @@ RGTs intersection for the specified 1-year time interval,</p>
 <span><span class="co"># -------------------------------------------------</span></span>
 <span><span class="co"># RGTs of cycle 'RGT_cycle_6' will be processed ... </span></span>
 <span><span class="co"># -------------------------------------------------</span></span>
-<span><span class="co"># The 'sf' gdalinfo returned an empty character string! Attempt to read the url using </span></span>
-<span><span class="co">#      the OS configured 'gdalinfo' function ...</span></span>
 <span><span class="co"># The internal type of the .zip file is 'kml' </span></span>
 <span><span class="co"># The 'https://icesat-2.gsfc.nasa.gov/sites/default/files/page_files/IS2_RGTs_cycle6_...' </span></span>
 <span><span class="co">#      'zip'  file includes  1387  'kml' files. </span></span>
@@ -213,13 +211,10 @@ RGTs intersection for the specified 1-year time interval,</p>
 <span><span class="co"># -------------------------------------------------</span></span>
 <span><span class="co"># RGTs of cycle 'RGT_cycle_10' will be processed ... </span></span>
 <span><span class="co"># -------------------------------------------------</span></span>
-<span><span class="co"># The 'sf' gdalinfo returned an empty character string! Attempt to read the url using th ...</span></span>
-<span><span class="co">#       'gdalinfo' function ...</span></span>
 <span><span class="co"># The internal type of the .zip file is 'kml' </span></span>
 <span><span class="co"># The 'https://icesat-2.gsfc.nasa.gov/sites/default/files/page_files/IS2_RGTs_cycle10_date ... </span></span>
 <span><span class="co">#       'zip'  file includes  1387  'kml' files. </span></span>
-<span><span class="co"># Elapsed time: 0 hours and 0 minutes and 6 seconds. </span></span>
-<span><span class="co"># 6 out of 10 sublists were empty and will be removed!</span></span>
+<span><span class="co"># Elapsed time: 0 hours and 0 minutes and 6 seconds.</span></span>
 <span><span class="co"># In total 5 RGT cycles will be included in the output 'sf' object (RGT_cycle_6, RGT_cycle_7,</span></span>
 <span><span class="co">#      RGT_cycle_8, RGT_cycle_9, RGT_cycle_10)! </span></span>
 <span><span class="co"># output of 'RGT_cycle_6' will be re-formatted ... </span></span>
@@ -234,16 +229,16 @@ RGTs intersection for the specified 1-year time interval,</p>
 <span><span class="co"># The 'description' column of the output data will be processed ...</span></span>
 <span><span class="co"># Total Elapsed time: 0 hours and 2 minutes and 37 seconds. </span></span></code></pre></div>
 <p><br></p>
-<p>The query returns 18 different Date-Time matches for our defined
+<p>The query returns 15 different Date-Time matches for our defined
 1-year time period,</p>
 <p><br></p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">orb_cyc_multi</span></span>
 <span></span>
-<span><span class="co"># Simple feature collection with 18 features and 14 fields</span></span>
+<span><span class="co"># Simple feature collection with 15 features and 15 fields</span></span>
 <span><span class="co"># Geometry type: POINT</span></span>
 <span><span class="co"># Dimension:     XY</span></span>
-<span><span class="co"># Bounding box:  xmin: 86.45225 ymin: 27.09347 xmax: 87.22874 ymax: 27.11331</span></span>
+<span><span class="co"># Bounding box:  xmin: 86.45225 ymin: 27.08729 xmax: 87.26075 ymax: 27.11331</span></span>
 <span><span class="co"># CRS:           EPSG:4326</span></span>
 <span><span class="co"># First 10 features:</span></span>
 <span><span class="co">#    .... drawOrder icon  RGT           Date_time day_of_year cycle                  geometry</span></span>
@@ -259,7 +254,9 @@ RGTs intersection for the specified 1-year time interval,</p>
 <span><span class="co"># 10 ....        NA &lt;NA&gt;  599 2020-08-03 14:24:38         216     8 POINT (86.48426 27.10947)</span></span></code></pre></div>
 <p><br></p>
 <p>We’ll use the <em>mapview</em> R package to visualize our AOI
-bounding box with the intersected time-specific RGTs,</p>
+bounding box with the intersected time-specific RGTs (the image was
+created with a previous version of the package, therefore it also
+includes 3 points after the end date),</p>
 <p><br></p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># make the sf-objects valid</span></span>
@@ -309,10 +306,7 @@ verified with the <em>OpenAltimetry’s ‘getTracks()’</em> function,</p>
 <span><span class="co"># 12: 2020-09-30          96        96</span></span>
 <span><span class="co"># 13: 2020-11-02         599       599</span></span>
 <span><span class="co"># 14: 2020-12-01        1041      1041</span></span>
-<span><span class="co"># 15: 2020-12-30          96        96</span></span>
-<span><span class="co"># 16: 2021-01-28         538       538</span></span>
-<span><span class="co"># 17: 2021-02-01         599       599</span></span>
-<span><span class="co"># 18: 2021-03-02        1041      1041</span></span></code></pre></div>
+<span><span class="co"># 15: 2020-12-30          96        96</span></span></code></pre></div>
 <p><br></p>
   </main>
 </div>

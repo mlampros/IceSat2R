@@ -341,8 +341,7 @@ data products. The two strong beams with the TEP are ATLAS beams 1 and 3
   
 
 Using a table to map the **strong** and **weak** beams (Reference:
-[sliderule-python
-documentation](https://docs.slideruleearth.io/background/ICESat-2.html)
+`https://docs.slideruleearth.io/background/icesat-2`)
 
   
 

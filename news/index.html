@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">IceSat2R</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,6 +39,10 @@
       <small>Source: <a href="https://github.com/mlampros/IceSat2R/blob/master/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.1.2" id="icesat2r-112">IceSat2R 1.1.2<a class="anchor" aria-label="anchor" href="#icesat2r-112"></a></h2>
+<ul><li>I fixed the download of <em>zip</em> files on Windows with the <em>download_method</em> ‘libcurl’, ‘wininet’ or ‘auto’ in <code><a href="../reference/get_atlas_data.html">get_atlas_data()</a></code>, <code><a href="../reference/get_level3a_data.html">get_level3a_data()</a></code>, <code><a href="../reference/getTracks.html">getTracks()</a></code> and <code><a href="../reference/download_file.html">download_file()</a></code>. The files were saved in text mode, which changed the line endings and damaged the .zip archive, so the functions returned NULL. The files are now saved in binary mode. The default method ‘curl’ was not affected.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.1.1" id="icesat2r-111">IceSat2R 1.1.1<a class="anchor" aria-label="anchor" href="#icesat2r-111"></a></h2>
 <ul><li>I fixed the <code><a href="../reference/time_specific_orbits.html">time_specific_orbits()</a></code> and <code><a href="../reference/vsi_time_specific_orbits_wkt.html">vsi_time_specific_orbits_wkt()</a></code> functions (the results can change):

@@ -1,5 +1,19 @@
 # Changelog
 
+## IceSat2R 1.1.2
+
+- I fixed the download of *zip* files on Windows with the
+  *download_method* ‘libcurl’, ‘wininet’ or ‘auto’ in
+  [`get_atlas_data()`](https://mlampros.github.io/IceSat2R/reference/get_atlas_data.md),
+  [`get_level3a_data()`](https://mlampros.github.io/IceSat2R/reference/get_level3a_data.md),
+  [`getTracks()`](https://mlampros.github.io/IceSat2R/reference/getTracks.md)
+  and
+  [`download_file()`](https://mlampros.github.io/IceSat2R/reference/download_file.md).
+  The files were saved in text mode, which changed the line endings and
+  damaged the .zip archive, so the functions returned NULL. The files
+  are now saved in binary mode. The default method ‘curl’ was not
+  affected.
+
 ## IceSat2R 1.1.1
 
 - I fixed the
